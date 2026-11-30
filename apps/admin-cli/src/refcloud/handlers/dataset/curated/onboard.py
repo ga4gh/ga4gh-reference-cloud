@@ -6,36 +6,30 @@ import click
 from botocore import UNSIGNED
 from botocore.config import Config
 
-from refcloud.config.constants import SUPPORTED_DATASETS, data_connect_table_name, validate_supported_datasets
+from refcloud.config.constants import CURATED_DATASETS, data_connect_table_name
 from refcloud.config.database_engine import DatabaseEngine
+from refcloud.handlers.dataset.curated import (
+    INITIALIZED,
+    NOT_INITIALIZED,
+    ONBOARDED,
+    curated_dataset_status,
+    require_valid_curated_datasets,
+)
 from refcloud.handlers.seed import require_database_seeded
 
 
-def dataset_onboard(dataset_id):
+def curated_onboard(dataset_id):
+    """Load a curated dataset's objects (click's choice of the curated ids has checked dataset_id)"""
+    require_valid_curated_datasets()
     database_engine = DatabaseEngine()
-
-    # guard against invalid dataset configuration before touching the database
-    errors = validate_supported_datasets()
-    if errors:
-        for error in errors:
-            click.echo(f"error: {error}")
-        click.echo("error: invalid SUPPORTED_DATASETS configuration. exiting")
-        raise SystemExit(1)
 
     # seed must be run first, as dataset data connect tables reference the seeded table types
     require_database_seeded(database_engine)
 
-    # first check if specified dataset is in the list of supported datasets
-    if dataset_id not in SUPPORTED_DATASETS.keys():
-        click.echo(f"error: dataset id ({dataset_id}) not in list of supported dataset ids. exiting")
-        raise SystemExit(1)
+    # onboarding isn't idempotent (re-inserting hits duplicate keys), so it only runs on an initialized dataset
+    require_initialized(database_engine, dataset_id)
 
-    # next confirm that the specified dataset exists
-    if database_engine.get_dataset_by_id(dataset_id) is None:
-        click.echo(f"error: dataset with id ({dataset_id}) does not exist in the database. exiting")
-        raise SystemExit(1)
-
-    data_source = SUPPORTED_DATASETS[dataset_id]["data_source"]
+    data_source = CURATED_DATASETS[dataset_id]["data_source"]
     if data_source["type"] == "s3":
         s3_client = boto3.client("s3", config=Config(signature_version=UNSIGNED))
         onboarding_fn = data_source["s3info"]["custom_onboarding_function"]
@@ -95,8 +89,35 @@ def dataset_onboard(dataset_id):
             "created_at": now,
             "updated_at": now,
         }
-        for table in SUPPORTED_DATASETS[dataset_id].get("data_connect_tables", [])
+        for table in CURATED_DATASETS[dataset_id].get("data_connect_tables", [])
     ]
     database_engine.upsert_data_connect_tables(tables)
     for table in tables:
         click.echo(f"added data connect table: {table['table_name']}")
+    click.echo(f"done: successfully onboarded dataset ({dataset_id})")
+
+
+def require_initialized(database_engine, dataset_id):
+    """Exit with an error unless the dataset exists and has no data yet"""
+    status = curated_dataset_status(database_engine, dataset_id)
+    if status.status == INITIALIZED:
+        return
+
+    if status.status == NOT_INITIALIZED:
+        click.echo(
+            f"error: dataset with id ({dataset_id}) does not exist in the database. "
+            f"run 'refcloud dataset curated init -d {dataset_id}' first. exiting"
+        )
+    elif status.status == ONBOARDED:
+        click.echo(
+            f"error: dataset ({dataset_id}) is already onboarded ({status.drs_objects} drs objects). "
+            f"to onboard it again, run 'refcloud dataset reset -d {dataset_id}' first. exiting"
+        )
+    else:
+        click.echo(
+            f"error: dataset ({dataset_id}) is partially onboarded ({status.drs_objects} drs objects, "
+            f"{status.data_connect_tables} of {status.configured_data_connect_tables} data connect tables): "
+            "onboarding is still running, or failed. "
+            f"if it isn't running, run 'refcloud dataset reset -d {dataset_id}', then onboard it again. exiting"
+        )
+    raise SystemExit(1)

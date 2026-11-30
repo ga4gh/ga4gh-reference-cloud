@@ -68,7 +68,7 @@ Helm mode runs compute (WES and TES) in the cluster ([spec 0011](../../claude/sp
 2. In the researcher UI, request access to **1000 Genomes** and to **Nextflow Demo (Kubernetes)**, then approve both:
 
    ```bash
-   kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests
+   kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests   # find your user ID by your email
    kubectl exec deploy/refcloud-admin-cli -- refcloud visa approve -u <user id> -v ga4gh_visa:aws_opendata_registry_1000_genomes
    kubectl exec deploy/refcloud-admin-cli -- refcloud visa approve -u <user id> -v ga4gh_visa:compute_platform:nextflow-demo-kubernetes
    ```
@@ -85,7 +85,7 @@ Helm mode runs compute (WES and TES) in the cluster ([spec 0011](../../claude/sp
 
 ### Network Policies
 
-The chart's NetworkPolicies (`charts/app/templates/common/network-policies.yaml`) let each pod accept only the traffic it needs. The researcher UI, docs, core-api and the Kratos and Hydra public APIs accept traffic from the ingress and from the pods that call them. Hydra's admin API accepts only the researcher UI and the `setup-postdeploy` Job, and Kratos's admin API nothing but health probes. The template's header has the full table. A new in-cluster caller (a new internal URL) needs a rule there, or its requests time out.
+The chart's NetworkPolicies (`charts/app/templates/common/network-policies.yaml`) let each pod accept only the traffic it needs. The researcher UI, docs, core-api and the Kratos and Hydra public APIs accept traffic from the ingress and from the pods that call them. Hydra's admin API accepts only the researcher UI and the `setup-postdeploy` Job, and Kratos's admin API only the admin CLI pod (its `visa list-requests` shows who asked) and health probes. The template's header has the full table. A new in-cluster caller (a new internal URL) needs a rule there, or its requests time out.
 
 In minikube, Calico enforces them. To check that a pod can't reach an admin API:
 
@@ -145,14 +145,14 @@ The admin CLI runs as an idle pod in the cluster. Run commands with:
 
 ```sh
 kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
-# e.g. kubectl exec deploy/refcloud-admin-cli -- refcloud dataset onboard -d <dataset_id>
+# e.g. kubectl exec deploy/refcloud-admin-cli -- refcloud dataset curated list
 ```
 
 ### Troubleshooting
 
 * **minikube won't start / `kubelet: Stopped`, `apiserver: Stopped`:** the cluster state is broken (e.g. after a Docker Desktop restart or upgrade). Recreate it with `minikube delete && minikube start --driver=docker`, then re-run `./scripts/refcloud-setup.sh`.
 * **A pod is refused in the compute namespace (`violates PodSecurity "restricted:latest"`):** the namespace enforces the strictest Pod Security level. A pod you start there yourself, e.g. to check the NetworkPolicies, needs a restricted security context, as in the `np-check` example under Network Policies.
-* **New pods stay in `ContainerCreating`, and `kubectl describe pod` shows `plugin type="calico" failed ... connection is unauthorized: Unauthorized`** (e.g. the deploy times out in a migration Job): Calico's network plugin token expired without being renewed, which can happen after the laptop sleeps. Running pods are unaffected. Restart Calico's node agent, which writes a new token: `kubectl --context minikube -n kube-system rollout restart daemonset calico-node`.
+* **New pods stay in `ContainerCreating`, and `kubectl describe pod` shows `plugin type="calico" failed ... connection is unauthorized: Unauthorized`** (e.g. the deploy times out in a migration Job): Calico's network plugin token expired without being renewed, which can happen after the laptop sleeps. Running pods are unaffected. Setup and the run script check the token (asking the API server whether it's still accepted) and restart Calico when it has expired. If it expires while the release is running (e.g. a compute run's Jobs don't start), restart Calico's node agent, which writes a new token: `kubectl --context minikube -n kube-system rollout restart daemonset calico-node`.
 * **An image build fails:** see the log path printed by the run script in `$TMPDIR/refcloud-build-logs/`.
 * **The deploy fails:** check `kubectl get pods`, `kubectl get jobs` and `kubectl logs <pod>`. A failed migration Job is kept for inspection and replaced on the next deploy. If a setup Job failed, its log ends with an `[ERROR]` line saying what to fix: `kubectl logs job/setup-predeploy`, or `kubectl logs job/setup-postdeploy --all-containers`.
 * **Liquibase migration fails with `relation "..." already exists`:** your local database recorded migrations under the old changelog path. Run this once (or `./scripts/refcloud-setup.sh --reset`):
@@ -194,7 +194,7 @@ Whenever `refcloud-db-bootstrap` exists and can connect, `setup-predeploy` conne
 
 `setup-predeploy` also needs permission to read and create the release's Secrets: its ServiceAccount, Role and RoleBinding are hooks too, and Helm deletes them once the migrations have run. Hydra's admin API accepts `setup-postdeploy` ([Network Policies](#network-policies)).
 
-Datasets aren't onboarded by setup: after a first deploy, onboard them with the [admin CLI](#admin-cli) pod (`refcloud dataset init` and `refcloud dataset onboard`).
+Datasets aren't onboarded by setup: after a first deploy, onboard them with the [admin CLI](#admin-cli) pod (`refcloud dataset curated init` and `refcloud dataset curated onboard`; `refcloud dataset curated list` shows each one's status).
 
 ## Static Analysis
 

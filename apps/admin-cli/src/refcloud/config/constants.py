@@ -4,7 +4,8 @@ from refcloud.config.seed_resources import list_table_type_dirs
 from refcloud.custom_onboarding.onboard_1000_genomes import onboard_1000_genomes
 from refcloud.custom_onboarding.onboard_refget_sequences_v2_conformance import onboard_refget_sequences_v2_conformance
 
-SUPPORTED_DATASETS = {
+# the datasets GA4GH curates: the 'dataset curated' commands initialize and onboard only these
+CURATED_DATASETS = {
     "aws_opendata_registry_1000_genomes": {
         "dataset": {
             "id": "aws_opendata_registry_1000_genomes",
@@ -58,23 +59,26 @@ DATASET_ID_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
 SEED_TABLE_TYPE_IDS = {d.name for d in list_table_type_dirs()}
 
 
-def validate_supported_datasets():
-    """Return a list of configuration errors in SUPPORTED_DATASETS (empty if valid)"""
+def validate_curated_datasets():
+    """Return a list of configuration errors in CURATED_DATASETS (empty if valid)"""
     errors = []
-    for key, config in SUPPORTED_DATASETS.items():
+    for key, config in CURATED_DATASETS.items():
         if not DATASET_ID_PATTERN.match(key):
             errors.append(
                 f"dataset id ({key}) must be lowercase snake case "
                 "(letters, digits, underscores, not starting with a digit)"
             )
         if config["dataset"]["id"] != key:
-            errors.append(f"dataset id ({config['dataset']['id']}) does not match its SUPPORTED_DATASETS key ({key})")
+            errors.append(f"dataset id ({config['dataset']['id']}) does not match its CURATED_DATASETS key ({key})")
         if config["visa"] is not None and config["visa"]["id"] != f"ga4gh_visa:{key}":
             errors.append(f"visa id ({config['visa']['id']}) must be ga4gh_visa:{key}")
 
         # data_connect_table has a unique (dataset_id, table_type) constraint,
         # and table_type must be a seeded table type
         table_types = [table["table_type"] for table in config.get("data_connect_tables", [])]
+        # onboarding registers a dataset's data connect tables after all its objects, so they mark it as onboarded
+        if not table_types:
+            errors.append(f"dataset ({key}) needs at least one data connect table")
         for table_type in sorted(set(table_types)):
             if table_type not in SEED_TABLE_TYPE_IDS:
                 errors.append(

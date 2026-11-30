@@ -1,5 +1,6 @@
 import click
 
+from refcloud.config.constants import CURATED_DATASETS
 from refcloud.handlers.compute_platform import limit_options
 from refcloud.handlers.compute_platform.allowlist import allowlist_add, allowlist_list, allowlist_remove
 from refcloud.handlers.compute_platform.manage import (
@@ -9,9 +10,10 @@ from refcloud.handlers.compute_platform.manage import (
     compute_platform_set_enabled,
     compute_platform_update,
 )
+from refcloud.handlers.dataset.curated.init import curated_init
+from refcloud.handlers.dataset.curated.list import curated_list
+from refcloud.handlers.dataset.curated.onboard import curated_onboard
 from refcloud.handlers.dataset.delete import dataset_delete
-from refcloud.handlers.dataset.init import dataset_init
-from refcloud.handlers.dataset.onboard import dataset_onboard
 from refcloud.handlers.dataset.reset import dataset_reset
 from refcloud.handlers.seed import seed_database
 from refcloud.handlers.visa import REQUEST_STATUSES, REQUESTED
@@ -32,18 +34,39 @@ def dataset():
     pass
 
 
-@dataset.command()
-@click.option("--dataset-id", "-d", required=True, help="Dataset ID")
-def init(dataset_id):
-    """Initialize a new empty dataset in the database"""
-    dataset_init(dataset_id)
+@dataset.group()
+def curated():
+    """Manage pre-configured datasets curated by GA4GH"""
+    pass
 
 
-@dataset.command()
-@click.option("--dataset-id", "-d", required=True, help="Dataset ID")
-def onboard(dataset_id):
-    """Register data objects to an existing dataset"""
-    dataset_onboard(dataset_id)
+curated_dataset_id_option = click.option(
+    "--dataset-id",
+    "-d",
+    required=True,
+    type=click.Choice(list(CURATED_DATASETS)),
+    help="Curated dataset ID (see 'refcloud dataset curated list')",
+)
+
+
+@curated.command(name="list")
+def curated_list_command():
+    """List available curated datasets"""
+    curated_list()
+
+
+@curated.command(name="init")
+@curated_dataset_id_option
+def curated_init_command(dataset_id):
+    """Initialize a curated dataset in the database"""
+    curated_init(dataset_id)
+
+
+@curated.command(name="onboard")
+@curated_dataset_id_option
+def curated_onboard_command(dataset_id):
+    """Load data for an initialized curated dataset"""
+    curated_onboard(dataset_id)
 
 
 @dataset.command()

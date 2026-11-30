@@ -245,22 +245,22 @@ dataset_exists() {
   [[ "$(psql -d "$PSQL_DATABASE" -tAc "SELECT 1 FROM dataset WHERE id = '$1';")" == "1" ]]
 }
 
-# runs 'dataset init' and 'dataset onboard' for a dataset that doesn't exist yet. onboarding is
-# not idempotent, so existing datasets (including partially onboarded ones) are skipped.
+# runs 'dataset curated init' and 'dataset curated onboard' for a dataset that doesn't exist yet. onboarding
+# only runs on a dataset without data, so existing datasets (including partially onboarded ones) are skipped.
 # must be called from apps/admin-cli
 init_and_onboard_dataset() {
   local dataset_id=$1
 
   if dataset_exists "$dataset_id"; then
-    log_info "dataset '$dataset_id' already exists, skipping init and onboard. to re-onboard it, run setup with --reset or 'uv run refcloud dataset reset -d $dataset_id' then 'uv run refcloud dataset onboard -d $dataset_id' in apps/admin-cli"
+    log_info "dataset '$dataset_id' already exists, skipping init and onboard. to re-onboard it, run setup with --reset or 'uv run refcloud dataset reset -d $dataset_id' then 'uv run refcloud dataset curated onboard -d $dataset_id' in apps/admin-cli"
     return 0
   fi
 
   log_info "initializing dataset '$dataset_id'"
-  uv run refcloud dataset init -d "$dataset_id" > /dev/null 2>&1 || { log_error "failed to initialize dataset '$dataset_id'"; exit 1; }
+  uv run refcloud dataset curated init -d "$dataset_id" > /dev/null 2>&1 || { log_error "failed to initialize dataset '$dataset_id'"; exit 1; }
 
   log_info "onboarding dataset '$dataset_id' (this may take a while)"
-  uv run refcloud dataset onboard -d "$dataset_id" > /dev/null 2>&1 || { log_error "failed to onboard dataset '$dataset_id'"; exit 1; }
+  uv run refcloud dataset curated onboard -d "$dataset_id" > /dev/null 2>&1 || { log_error "failed to onboard dataset '$dataset_id'"; exit 1; }
 }
 
 # ##############################
@@ -478,6 +478,35 @@ require_minikube_calico() {
   log_info "waiting for the Calico network plugin to be ready"
   kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout status daemonset calico-node --timeout=5m > /dev/null 2>&1 \
     || { log_error "Calico did not become ready, check 'kubectl --context $KUBE_CONTEXT -n kube-system get pods'"; exit 1; }
+
+  # Calico's network plugin authenticates with a token that calico-node writes on the node. minikube can let it expire
+  # without renewing it (e.g. after the laptop sleeps): calico-node still looks ready, but new pods stay in
+  # ContainerCreating ("connection is unauthorized"). restarting calico-node writes a new token
+  calico_cni_token_status
+  case $? in
+    0) ;;
+    1)
+      log_info "Calico's network plugin token has expired, so new pods would get no network. restarting Calico"
+      { kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout restart daemonset calico-node > /dev/null 2>&1 \
+          && kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout status daemonset calico-node --timeout=5m > /dev/null 2>&1; } \
+        || { log_error "failed to restart Calico, check 'kubectl --context $KUBE_CONTEXT -n kube-system get pods'"; exit 1; }
+      calico_cni_token_status \
+        || { log_error "Calico's network plugin token is still refused after restarting Calico, so new pods won't start. check 'kubectl --context $KUBE_CONTEXT -n kube-system logs daemonset/calico-node'"; exit 1; }
+      ;;
+    *) log_warn "couldn't check Calico's network plugin token. if new pods stay in ContainerCreating, see 'Troubleshooting' in deploy/helm/README.md" ;;
+  esac
+}
+
+# whether the API server still accepts the token Calico's network plugin uses (from its kubeconfig on the minikube node),
+# by a TokenReview. returns 0 if accepted, 1 if refused, 2 if it couldn't tell. the token is never printed
+calico_cni_token_status() {
+  local token review
+  token=$(minikube ssh -- sudo cat /etc/cni/net.d/calico-kubeconfig 2>/dev/null | tr -d '\r' | sed -n 's/^ *token: *//p' | tr -d '"')
+  [[ -n "$token" ]] || return 2
+  review=$(printf '{"apiVersion":"authentication.k8s.io/v1","kind":"TokenReview","spec":{"token":"%s"}}' "$token" \
+    | kubectl --context "$KUBE_CONTEXT" create --raw /apis/authentication.k8s.io/v1/tokenreviews -f - 2>/dev/null) || return 2
+  [[ "$review" == *'"authenticated":true'* ]] && return 0
+  return 1
 }
 
 use_minikube_context() {

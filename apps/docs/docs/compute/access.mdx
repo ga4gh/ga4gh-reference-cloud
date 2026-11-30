@@ -26,7 +26,7 @@ uv run refcloud visa list-requests
 uv run refcloud visa approve -u <user id> -v ga4gh_visa:compute_platform:<platform id>
 ```
 
-In helm mode, run it in its pod: `kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests`, and the same for `approve`.
+`list-requests` shows each request's user ID next to the requester's email and name, so you can find your own. In helm mode, run it in its pod: `kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests`, and the same for `approve`.
 
 ## 2. Request Access to Your Input Data
 

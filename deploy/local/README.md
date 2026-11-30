@@ -44,7 +44,7 @@ Helm mode has its own demo platform, `nextflow-demo-kubernetes` (see [`deploy/he
 3. Approve both requests as the admin, in `apps/admin-cli`:
 
    ```bash
-   uv run refcloud visa list-requests
+   uv run refcloud visa list-requests   # find your user ID by your email
    uv run refcloud visa approve -u <user id> -v ga4gh_visa:aws_opendata_registry_1000_genomes
    uv run refcloud visa approve -u <user id> -v ga4gh_visa:compute_platform:nextflow-demo
    ```

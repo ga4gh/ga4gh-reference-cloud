@@ -13,4 +13,4 @@ def dataset_delete(dataset_id):
 
     database_engine.delete_dataset(dataset_id)
 
-    click.echo(f"done: successfully dataset ({dataset_id}) from the database")
+    click.echo(f"done: successfully deleted dataset ({dataset_id}) from the database")

@@ -48,6 +48,7 @@ Bring production (https://refcloud.ga4gh.org, on EKS Auto Mode) up to date in **
     * the chart: the compute namespace's name as a value; Funnel on AWS (Pod Identity, no keys); workers that reserve their executors' CPU and memory; policies that work under EKS's policy agent;
     * the demo script works against any deployment (`REFCLOUD_DEMO_BASE_URL`), and tries `nextflow-aws-us-east-2`;
   * the researcher UI's My Runs page;
+  * the admin CLI ([spec 0015](../archive/0015-improve-admin-cli.md)): `dataset curated list|init|onboard` replace `dataset init` and `dataset onboard`, and `visa list-requests` shows each requester's email and name from Kratos's admin API. The chart sets the admin CLI's `KRATOS_ADMIN_URL`, and Kratos's network policy now admits the admin CLI pod on the admin port (no values change);
   * the docs update.
 
 **What changes for users:** everyone logs in again once after the deploy (Hydra's cookie names change when it leaves dev mode). Accounts and passwords are kept: the Kratos upgrade was tested from `v0.9.0-alpha.2` with existing accounts and sessions, locally and then on staging's RDS (spec 0013, Task 3). Datasets and visas get their snake-case IDs (Task 6), e.g. `ga4gh_visa:aws_opendata_registry_1000_genomes`, and existing approvals move with them.
@@ -176,20 +177,20 @@ In the private values repo, write production's values as staging's (staging):
      echo "SELECT id FROM dataset ORDER BY 1; SELECT visa_id, count(*) FROM passport_user_visa_assertion GROUP BY 1;" | refcloudapi_psql  # after
      ```
 
-  2. **re-onboard both datasets,** so they get Data Connect tables and appear on the Explore Data page: `refcloud dataset reset -d <id> --yes`, then `refcloud dataset onboard -d <id>`, in the admin CLI pod, for `aws_opendata_registry_1000_genomes` and `ga4gh_refget_sequences_v2_conformance`. Onboarding is slow: run it in the pod with `nohup`, logging to `/tmp`.
+  2. **re-onboard both datasets,** so they get Data Connect tables and appear on the Explore Data page: `refcloud dataset reset -d <id> --yes`, then `refcloud dataset curated onboard -d <id>` (spec 0015 renamed it), in the admin CLI pod, for `aws_opendata_registry_1000_genomes` and `ga4gh_refget_sequences_v2_conformance`. Onboarding is slow: run it in the pod with `nohup`, logging to `/tmp`. `refcloud dataset curated list` then shows both as `onboarded`.
 * **Remove the helper pod** once the dataset steps are done: the admin CLI pod replaces it (spec 0013, Task 3, decision 3).
 * **End to end, in a browser:**
   * register a new account (one screen);
   * log in;
   * open View Passport Token;
-  * request access to a dataset, and approve it with `kubectl exec deploy/refcloud-admin-cli -- refcloud visa approve ...`;
+  * request access to a dataset, find the request with `kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests` (it shows your email and name: the admin CLI reaches Kratos's admin API), and approve it with `kubectl exec deploy/refcloud-admin-cli -- refcloud visa approve ...`;
   * use DRS with the token;
   * on the Explore Data page, both datasets and the platform table load.
 * **Deployment checks:**
   * every pod is ready and stays ready;
   * `kubectl get svc` shows only ClusterIP Services;
   * `kubectl get networkpolicy` lists the refcloud's policies;
-  * from a throwaway pod, the Kratos and Hydra admin APIs time out (`deploy/helm/README.md`, Network Policies);
+  * from a throwaway pod, the Kratos and Hydra admin APIs time out (`deploy/helm/README.md`, Network Policies). Only the admin CLI pod reaches Kratos's;
   * the service registry lists every service, with health, each with production's ID suffix, environment name and the release tag as version.
 * **Compute** (if it ships), as staging did (spec 0013, Task 8; the commands are in `deploy/helm/README.md`, Compute on AWS):
   1. register and enable `nextflow-aws-us-east-2`, "Nextflow on AWS (us-east-2)", on the connection `nextflow-funnel-kubernetes-aws`, with a monthly cap of 10 core-hours per researcher and `drs-checksum` on its allowlist; its WES service-info reports it healthy;

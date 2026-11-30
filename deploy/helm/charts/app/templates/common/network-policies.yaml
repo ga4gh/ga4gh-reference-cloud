@@ -9,7 +9,7 @@ isn't restricted.
   refcloud-api :8080          the ingress, refcloud-ui, kratos (registration webhook), and when compute is on the
                               Nextflow Jobs in the compute namespace (its TES API, through the engine callback URL)
   kratos :4433 (public)       the ingress, refcloud-ui, refcloud-api
-  kratos :4434 (admin)        nothing (health probes only)
+  kratos :4434 (admin)        refcloud-admin-cli (visa list-requests looks up who asked)
   hydra :4444 (public)        the ingress, refcloud-ui, refcloud-api (signing keys)
   hydra :4445 (admin)         refcloud-ui (login and consent), the setup-postdeploy Job (the OAuth client)
   refcloud-admin-cli          nothing
@@ -105,7 +105,6 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    # public API only; the admin API (4434) has no rule
     - from:
         {{- toYaml $ingressFrom | nindent 8 }}
         - podSelector:
@@ -117,6 +116,14 @@ spec:
       ports:
         - protocol: TCP
           port: 4433
+    # the admin API: only the admin CLI, which reads identities for visa list-requests. the ingress never routes here
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: refcloud-admin-cli
+      ports:
+        - protocol: TCP
+          port: 4434
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

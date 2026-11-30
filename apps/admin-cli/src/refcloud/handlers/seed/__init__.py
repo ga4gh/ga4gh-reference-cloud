@@ -11,7 +11,7 @@ def seed_database():
     """Seed platform-wide data into the database
 
     Inserts or updates Data Connect table types and platform-wide tables.
-    Safe to re-run. Per-dataset tables are created by 'dataset onboard'.
+    Safe to re-run. Per-dataset tables are created by 'dataset curated onboard'.
     """
     database_engine = DatabaseEngine()
 
@@ -86,7 +86,7 @@ def load_platform_data_connect_tables():
     for table_file in list_platform_table_files():
         table = json.loads(table_file.read_text())
 
-        # platform tables are not tied to any dataset; dataset-specific tables are created by 'dataset onboard'
+        # platform tables are not tied to any dataset; dataset-specific tables are created by 'dataset curated onboard'
         if table["dataset_id"] is not None:
             click.echo(
                 f"error: platform table ({table['table_name']}) in {table_file.name} "

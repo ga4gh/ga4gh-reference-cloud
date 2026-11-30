@@ -10,6 +10,8 @@ class EnvConfig:
     POSTGRES_DB: str
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
+    # Kratos's admin API, where visa list-requests looks up who asked. never through the ingress
+    KRATOS_ADMIN_URL: str
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -24,6 +26,7 @@ class EnvConfig:
             ("POSTGRES_DB", "refcloudapi"),
             ("POSTGRES_USER", "refcloudapi"),
             ("POSTGRES_PASSWORD", "secret"),
+            ("KRATOS_ADMIN_URL", "http://127.0.0.1:4434"),
         ]
 
         for key, default in env_keys_defaults:
