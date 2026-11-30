@@ -57,6 +57,23 @@ class DatabaseEngine:
         with self._engine.connect() as conn:
             return conn.execute(stmt).first()
 
+    def count_drs_objects(self, dataset_id):
+        stmt = (
+            select(func.count())
+            .select_from(self._drs_object_table)
+            .where(self._drs_object_table.c.dataset_id == dataset_id)
+        )
+        with self._engine.connect() as conn:
+            return conn.execute(stmt).scalar_one()
+
+    def get_data_connect_table_types(self, dataset_id):
+        # the table types of a dataset's registered data connect tables
+        stmt = select(self._data_connect_table_table.c.table_type).where(
+            self._data_connect_table_table.c.dataset_id == dataset_id
+        )
+        with self._engine.connect() as conn:
+            return set(conn.execute(stmt).scalars())
+
     def get_tag(self, tag):
         stmt = select(self._tag_table).where(self._tag_table.c.tag == tag)
         with self._engine.connect() as conn:

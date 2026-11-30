@@ -1,5 +1,5 @@
 # Long-running admin CLI pod. It has no Service: it only makes outbound
-# connections (Postgres, public S3). Run commands with:
+# connections (Postgres, public S3, Kratos's admin API). Run commands with:
 #   kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
 apiVersion: apps/v1
 kind: Deployment
@@ -64,4 +64,8 @@ spec:
             # the same connections file core-api reads; compute-platform commands validate against it
             - name: REFCLOUD_COMPUTE_CONNECTIONS_FILE
               value: /etc/refcloud/compute/connections.yml
+            # Kratos's admin API, in the cluster (never through the ingress): visa list-requests shows who asked.
+            # Kratos's network policy accepts this pod on the admin port
+            - name: KRATOS_ADMIN_URL
+              value: http://kratos:4434
       {{- include "refcloud.imagePullSecrets" . | nindent 6 }}

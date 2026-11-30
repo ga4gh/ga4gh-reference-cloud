@@ -15,18 +15,37 @@ To run the admin CLI by itself, see below.
 
 ### Seed Command
 
-First, run `uv run refcloud seed` to seed the database with preliminary data (e.g. data models and internal queries for data connect API)
+First, run `uv run refcloud seed` to seed the database with preliminary data (e.g. data models and internal queries for data connect API). `dataset curated init` and `dataset curated onboard` refuse to run until it has been seeded.
 
 ### Dataset Commands
 
-The dataset commands can be used to manage the lifecycle of preconfigured datasets. Commands include:
+GA4GH curates a set of preconfigured datasets (see [Curated Datasets](#curated-datasets)). The `dataset curated` commands list them and load them into the database; `reset` and `delete` work on any dataset:
 
 | Command | Example | Explanation |
 |-|-|-|
-| `init` | `uv run refcloud dataset init -d {dataset_id}` | Initializes a dataset within the database. Must be run first. |
-| `onboard` | `uv run refcloud dataset onboard -d {dataset_id}` | Batch loads data objects (e.g. DRS Objects, Data Connect Tables) into the specified dataset. Data is pre-defined per dataset. |
-| `reset` | `uv run refcloud dataset reset -d {dataset_id}` | Removes data from an existing dataset, preserving the dataset itself as well as the researchers authorized to access it. |
+| `curated list` | `uv run refcloud dataset curated list` | Lists the curated datasets with their status in the database (see below), DRS object count, and Data Connect tables (registered of configured). Works before `seed`. |
+| `curated init` | `uv run refcloud dataset curated init -d {dataset_id}` | Adds a curated dataset to the database, with its visa and tags but no data yet. Must be run first. |
+| `curated onboard` | `uv run refcloud dataset curated onboard -d {dataset_id}` | Batch loads a curated dataset's data objects (e.g. DRS Objects), then registers its Data Connect tables. Data is pre-defined per dataset. Only runs on an `initialized` dataset. |
+| `reset` | `uv run refcloud dataset reset -d {dataset_id}` | Removes data from an existing dataset, preserving the dataset itself as well as the researchers authorized to access it. A curated dataset is then `initialized` again, ready to onboard. |
 | `delete` | `uv run refcloud dataset delete -d {dataset_id}` | Deletes a dataset, including all associated data objects and researcher authorizations. |
+
+A curated dataset's status:
+
+| Status | Meaning |
+|-|-|
+| `not initialized` | not in the database; run `curated init` |
+| `initialized` | in the database, with no data; run `curated onboard` |
+| `onboarding incomplete` | has data objects, but not all its Data Connect tables: onboarding is still running, or it failed. If it isn't running, `reset` the dataset, then onboard it again |
+| `onboarded` | has all its Data Connect tables, which onboarding registers after every object is loaded |
+
+#### Curated Datasets
+
+The following curated datasets are currently available (`uv run refcloud dataset curated list` lists them too):
+
+| Dataset ID | Description |
+|-|-|
+| `aws_opendata_registry_1000_genomes` | Sourced from AWS Registry of Open Data. The 1000 Genomes Project is an international collaboration which has established the most detailed catalogue of human genetic variation, including SNPs, structural variants, and their haplotype context. The final phase of the project sequenced more than 2500 individuals from 26 different populations around the world and produced an integrated set of phased haplotypes with more than 80 million variants for these individuals. |
+| `ga4gh_refget_sequences_v2_conformance` | Test sequences for GA4GH Refget Sequences v2 Conformance |
 
 ### Compute Platform Commands
 
@@ -64,21 +83,12 @@ Researchers request access to a controlled resource (e.g. a dataset) through the
 | Command | Example | Explanation |
 |-|-|-|
 | `list` | `uv run refcloud visa list` | Lists every visa: its ID, name, description, the resource it gates, and how many access requests it has in each status. |
-| `list-requests` | `uv run refcloud visa list-requests` | Lists access requests (user ID, visa, status, and when the status last changed). Shows `Requested` (pending) requests by default; filter with `-s {status\|all}` and `-v {visa_id}`. |
+| `list-requests` | `uv run refcloud visa list-requests` | Lists access requests (user ID, the requester's email, first name and last name, visa, status, and when the status last changed). Shows `Requested` (pending) requests by default; filter with `-s {status\|all}` and `-v {visa_id}`. |
 | `approve` | `uv run refcloud visa approve -u {user_id} -v {visa_id}` | Approves a pending request. Also restores access after a request was denied or revoked (researchers can't re-request on their own). |
 | `deny` | `uv run refcloud visa deny -u {user_id} -v {visa_id}` | Denies a pending request. |
 | `revoke` | `uv run refcloud visa revoke -u {user_id} -v {visa_id}` | Revokes an approved request. |
 
-Users are identified by their user ID (the `sub` of their token). A transition that doesn't apply to a request's current status (e.g. revoking a request that was never approved) is refused with an explanation, and nothing changes.
-
-#### Available Datasets
-
-The following preconfigured datasets are currently available:
-
-| Dataset ID | Description |
-|-|-|
-| `aws_opendata_registry_1000_genomes` | Sourced from AWS Registry of Open Data. The 1000 Genomes Project is an international collaboration which has established the most detailed catalogue of human genetic variation, including SNPs, structural variants, and their haplotype context. The final phase of the project sequenced more than 2500 individuals from 26 different populations around the world and produced an integrated set of phased haplotypes with more than 80 million variants for these individuals. |
-| `ga4gh_refget_sequences_v2_conformance` | Test sequences for GA4GH Refget Sequences v2 Conformance |
+Users are identified by their user ID (the `sub` of their token, which is their Kratos identity ID). `list-requests` also shows each requester's email and name, looked up in Kratos's admin API (`KRATOS_ADMIN_URL`). If Kratos can't be reached, or an account no longer exists, the user is shown as `unknown` with a warning, and the list still works. The commands that change a request's status take the user ID. A transition that doesn't apply to a request's current status (e.g. revoking a request that was never approved) is refused with an explanation, and nothing changes.
 
 ## Static Analysis
 
@@ -107,3 +117,4 @@ Configure the CLI via the following environment variables:
 | `POSTGRES_USER` | PostgreSQL user name | `refcloudapi` |
 | `POSTGRES_PASSWORD` | PostgreSQL user password | `secret` |
 | `REFCLOUD_COMPUTE_CONNECTIONS_FILE` | Compute connections file, shared with core-api | `../../deploy/local/compute/connections.yml` |
+| `KRATOS_ADMIN_URL` | Kratos's admin API, where `visa list-requests` looks up requesters' emails and names (`http` or `https`, never through a proxy; `http://kratos:4434` in the helm chart) | `http://127.0.0.1:4434` |

@@ -1,5 +1,6 @@
 import click
 
+from refcloud.config.constants import CURATED_DATASETS
 from refcloud.config.database_engine import DatabaseEngine
 
 
@@ -20,4 +21,10 @@ def dataset_reset(dataset_id, yes):
 
     database_engine.reset_dataset(dataset_id)
 
-    click.echo(f"done: successfully reset dataset ({dataset_id}). run 'dataset onboard' to reload its data")
+    if dataset_id in CURATED_DATASETS:
+        click.echo(
+            f"done: successfully reset dataset ({dataset_id}). "
+            f"run 'refcloud dataset curated onboard -d {dataset_id}' to reload its data"
+        )
+    else:
+        click.echo(f"done: successfully reset dataset ({dataset_id})")
