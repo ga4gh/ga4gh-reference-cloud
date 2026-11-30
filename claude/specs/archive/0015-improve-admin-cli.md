@@ -191,6 +191,7 @@ Checked 2026-11-30:
 6. **The user's checks: passed 2026-11-30**, all as expected:
    * native mode: setup and run; the `dataset` and `dataset curated` help; `curated list` (both onboarded); a second onboard refused; an unknown `-d` refused; the old `dataset init` gone; the Refget set reset, `initialized`, onboarded again; `visa list-requests` with emails and names, and with Kratos unreachable (every user `unknown`, one warning);
    * helm mode: the run script's Calico check and a clean deploy; `curated list` and `visa list-requests` (emails and names) in the admin CLI pod; Kratos's admin API timing out from another pod.
+7. **Found when the PR was opened (2026-11-30): the docs site's dependency audit failed** on a new high advisory, [GHSA-g84c-rxfj-3j2c](https://github.com/advisories/GHSA-g84c-rxfj-3j2c) (path traversal in `webpack-dev-middleware` below 7.4.6, which only the development server uses). It isn't caused by this branch. `webpack-dev-server` 5.2.7 (through `@docusaurus/core`) accepts `^7.4.2`, so `npm update webpack-dev-middleware` moved the lockfile from 7.4.5 to 7.4.6 (published 2026-09-03), with no override and no allowlist entry. The audit, Prettier, ESLint, types and the build pass. No other app's lockfile has the package.
 
 ## Future Directions
 
