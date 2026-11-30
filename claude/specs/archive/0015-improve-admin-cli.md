@@ -196,3 +196,21 @@ Checked 2026-11-30:
 
 * **Admin-created datasets** (Issue 68): commands for admins to create and change their own datasets (`dataset create`, `dataset list`, and the like), beside the curated group.
 * **Tests for the admin CLI:** it has none yet ("TBD" in its `CLAUDE.md`); the refcloud-wide testing framework (spec 0016) covers them.
+* **More of Kratos's self-service flows** (asked 2026-11-30): two-factor authentication, email verification, password recovery and account settings. Estimated at about a week of code and testing, plus outside lead time for email. Suggested as its own spec after the year-end production rollout, not before it: a login or 2FA problem over the break, with nobody watching, is the worst failure to ship.
+  * **Already in place:**
+    * the researcher UI (scaffolded from Ory's Next.js example) has `/settings`, `/recovery` and `/verification` pages. Its `Flow` and `Node` components render every Kratos node type (inputs, the TOTP QR image, recovery-code text, the WebAuthn script);
+    * the login page handles `aal` and `refresh`, and `utils/ory/errors.tsx` handles `session_aal2_required` and `session_refresh_required`;
+    * Kratos (local and chart) has recovery and verification on, a settings flow with a 15-minute privileged session, and an identity schema that marks the email for verification and recovery;
+    * the sidebar's "Manage Profile" entry is there, disabled.
+  * **Missing:**
+    * **email delivery,** the long pole. Kratos's courier points at `mailslurper`, which exists in neither compose nor the chart, so no email is sent. Locally: a mail catcher (e.g. Mailpit) in compose and the chart (local only). Production: an SMTP provider, probably Amazon SES, through the infra repo. That means a domain identity with DKIM records in `ga4gh.org`'s DNS, a request to leave SES's sandbox (AWS reviews it), SMTP credentials in a Secret, and a sender address with SPF and DMARC. Start the DNS and SES requests early;
+    * **password recovery:** a "Forgot password?" link on the login page, and the path from the emailed code to setting a new password;
+    * **email verification:** a policy choice. It could be informational, required to log in (Kratos's `require_verified_address`; existing production accounts are unverified and would be locked out until they verify), or required before requesting access (a core-api check);
+    * **settings:** enable "Manage Profile", and style and test the profile and password cards, including the re-login before a password change. Changing the email triggers verification again;
+    * **2FA, the main design work:**
+      * turn on TOTP and lookup secrets (recovery codes), and maybe WebAuthn or passkeys (relying-party settings per environment, more testing);
+      * `required_aal: highest_available` for sessions and settings. Then every session check must handle the second factor, including the UI's Hydra login route (`app/api/oauth/login/route.ts`, which today accepts any `whoami` session) and core-api's `OrySessionFilter`;
+      * a path for a lost authenticator: recovery codes, plus an admin CLI command that removes a user's 2FA credentials through Kratos's admin API (building on `KratosAdmin`, which is read-only today);
+      * optionally, `acr` and `amr` in Hydra's login accept, so passports can say a second factor was used;
+    * **testing:** a real Kratos with a mail catcher, TOTP codes generated in the tests, both local modes, then staging.
+  * **To check before the December update:** with verification on and nowhere to send mail, Kratos probably tries to send a verification email on every registration and fails. Kratos's courier logs after a test registration would confirm it.
