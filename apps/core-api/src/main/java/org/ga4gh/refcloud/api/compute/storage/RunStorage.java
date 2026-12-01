@@ -73,4 +73,11 @@ public interface RunStorage {
 
     // why runs can't use this storage right now, if anything (the connection's health check, D10)
     Optional<String> check();
+
+    // every run this storage holds files for (runs/<run_id>), and when each last changed: the sweep of deleted runs'
+    // files compares them with compute_run (OrphanedRunFilesSweeper, spec 0016)
+    List<StoredRun> listRuns() throws IOException;
+
+    // deletes everything a run stored. refuses a location that isn't one of this storage's runs
+    void deleteRun(String location) throws IOException;
 }

@@ -197,6 +197,33 @@ Built 2026-12-01:
 * **core-api's run storage sweep:** periodically deletes the files of runs whose `compute_run` rows are gone (any storage: shared filesystem or S3).
 * Unit and integration tests (the integration ones once Task 7 brings Testcontainers to the admin CLI, or here first).
 
+**Decisions (Task 3):**
+
+Agreed 2026-12-01 (the user):
+1. **No such user is an error,** unless `--if-exists` is given, which makes it succeed with "nothing to delete" (the journey's cleanup of leftovers uses it). An admin's typo is noticed.
+2. **The defaults:**
+   * `user delete -u <user id>` or `--email <address>` (found through Kratos's admin API, an exact match on the login email); it asks first, `-y` skips it (like `dataset reset`);
+   * it refuses while the user has a run that isn't finished, listing them (admins can't cancel a researcher's runs: they wait, at most the platform's maximum run duration);
+   * the refcloud rows in one transaction, then Hydra's sessions, then the Kratos identity, last so an interrupted delete can be rerun by email. It stops at the first failure, saying what's done; a rerun is always safe (what's already gone counts as done). It says what it removed;
+   * Hydra's subject is the Kratos identity ID (the UI's login route), so one ID covers both. `HYDRA_ADMIN_URL`: `http://127.0.0.1:4445` natively, `http://hydra:4445` in the chart, whose Hydra policy admits the admin CLI;
+   * core-api's run-file sweep, every hour: `runs/<run id>/` directories or prefixes with no `compute_run` row and nothing changed for an hour (WES allocates a run's directory just before inserting its row, so a new run is never swept), checked against every connection's runs (two connections could share storage). Files it can't delete (root-owned task files in native mode on Linux) are logged, as `removeIntermediates` does.
+
+Built 2026-12-01:
+
+3. **`refcloud user delete`** (`handlers/user/delete.py`): as decision 2, with `--if-exists`. It prints what it removed (e.g. "2 access requests, 1 run (2 tasks), 1 saved search"), and ends by saying core-api deletes the run files within a couple of hours.
+   * `DatabaseEngine`: `list_unfinished_runs` (any state outside core-api's `TERMINAL`), `count_user_rows` and `delete_user_rows` (one transaction: tasks, runs, saved searches, then `passport_user`, whose access requests go with it; a saved search's rows cascade).
+   * **The Ory clients share `config/ory_admin.py`** (`http`/`https` only, no proxy, 5 s timeout, one exception per client for every failure). `KratosAdmin` gains `find_identity_by_email` (`GET /admin/identities?credentials_identifier=`) and `delete_identity` (204, or 404 when already gone); `config/hydra_admin.py`'s `HydraAdmin.revoke_sessions` deletes the subject's consent sessions (`all=true`) and login sessions.
+   * `HYDRA_ADMIN_URL` (default `http://127.0.0.1:4445`; `http://hydra:4445` on the chart's admin CLI Deployment), and Hydra's network policy admits the admin CLI on 4445 (the policy's table and the helm README say so).
+4. **Checked against the real APIs** (throwaway `oryd/kratos:v26.2.0` and `oryd/hydra:v26.2.0`, in memory, and a throwaway Postgres with the full schema; made-up users only):
+   * Kratos's email lookup ignores case (it stores email identifiers lowercased): documented as "ignoring case", not "exact";
+   * Hydra's revocations answer 204 even for a subject with no sessions (so a rerun is safe); Kratos's delete answers 204, then 404;
+   * end to end: a user with 2 access requests, a finished run with 2 tasks and a saved search, deleted by email (in another case) with every row and the identity gone, and a second user untouched; "no such user" (1), `--if-exists` (0); a user with a running run refused, with nothing deleted.
+   * Gotcha: Kratos wants `LOG_LEVEL=warning`, Hydra `warn`.
+5. **core-api's sweep** (`compute/storage/OrphanedRunFilesSweeper`): `RunStorage` gains `listRuns` (each run's location, exactly as `allocate` gives it, and its newest modification) and `deleteRun` (only a run directly under the storage's `runs/`; on S3 the prefix with its trailing slash, so `runs/r1` never takes `runs/r10`). An undated S3 object counts as just modified. Settings `ga4gh.refcloud.compute.runs.orphan-sweep-interval` and `orphan-grace-period` (1 h each); `ComputeRunRepository.existsByRunDirectory`. A storage that can't be listed, or a run that can't be deleted, is logged and skipped. It also cleans up after `compute-platform delete` (its runs go with it) and a submission that failed between allocating a directory and inserting a row.
+6. **Tests:** admin-cli 163 (from 134): `test_user_delete.py` (order of deletion, by email and ID, confirmation, no such user and `--if-exists`, unfinished runs, Kratos or Hydra failing partway, a rerun finishing the job, identity already gone, usage), `test_hydra_admin.py`, and Kratos's search and delete. core-api 344 (from 330): both storages' listing and deletion (including paging, times, refusing locations outside `runs/`), and the sweeper against both storage types (grace period, kept runs, shared storage, failures); `FakeS3Client` now keeps modification times. Coverage: core-api 42.6% of lines. core-api's static analysis, the chart's, Ruff and Pyright pass, and core-api starts with `ddl-auto=validate`.
+7. **Found while checking: a core-api must only run against its own run storage's database.** Booted against the throwaway database with the local connections file (to check startup), the sweep would have treated the local native-mode runs as orphaned after its first hour; core-api was stopped at once (the local `runs/` was empty anyway). Recorded in core-api's `CLAUDE.md`, and Task 7's tests use a temporary connections file.
+8. **Docs:** the admin CLI's `README.md` (User Commands, `HYDRA_ADMIN_URL`) and `CLAUDE.md`, core-api's `CLAUDE.md` (the sweep), the network policy table and helm README, and spec 0010 (what ships).
+
 ### Task 4: The journey suite's foundations, and the first journey
 
 * `tests/journeys/`: Playwright Test (TypeScript), with lint, formatting, type checks, dependency audit and Semgrep like the UI's.
@@ -225,6 +252,7 @@ Built 2026-12-01:
   * the security chains end to end, with a local JWKS standing in for Hydra (the scratch check from spec 0008, kept).
 * **admin-cli:** its database commands against Postgres with the changelog, and `list-requests` and `user delete` against a throwaway Kratos.
 * They run in the `test-<app>.yml` workflows (Docker is available on GitHub's runners).
+* **A test that boots core-api uses a temporary connections file** (and storage), never `deploy/local/compute/connections.yml`: against the test's database, the run-file sweep (Task 3) would treat the local runs' files as orphaned (Task 3, decision 7).
 
 ### Task 8: Docs, the rollout, and checks
 

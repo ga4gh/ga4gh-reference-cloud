@@ -16,6 +16,7 @@ from refcloud.handlers.dataset.curated.onboard import curated_onboard
 from refcloud.handlers.dataset.delete import dataset_delete
 from refcloud.handlers.dataset.reset import dataset_reset
 from refcloud.handlers.seed import seed_database
+from refcloud.handlers.user.delete import user_delete
 from refcloud.handlers.visa import REQUEST_STATUSES, REQUESTED
 from refcloud.handlers.visa.list import visa_list
 from refcloud.handlers.visa.list_requests import visa_list_requests
@@ -202,6 +203,24 @@ def compute_platform_allowlist_remove_command(platform_id, workflow_id):
 def compute_platform_allowlist_list_command(platform_id):
     """List a compute platform's allowlisted workflows and the workflow_url to submit for each"""
     allowlist_list(platform_id)
+
+
+@main.group()
+def user():
+    """Manage researcher accounts"""
+    pass
+
+
+@user.command(name="delete")
+@click.option("--user-id", "-u", help="User ID (the researcher's token subject, their Kratos identity ID)")
+@click.option("--email", help="The email the researcher logs in with (looked up in Kratos)")
+@click.option("--yes", "-y", is_flag=True, help="Skip the confirmation prompt")
+@click.option("--if-exists", is_flag=True, help="Succeed with nothing to delete when there's no such user")
+def user_delete_command(user_id, email, yes, if_exists):
+    """Delete a researcher: their account, access requests, runs and saved searches"""
+    if (user_id is None) == (email is None):
+        raise click.UsageError("give either --user-id (-u) or --email")
+    user_delete(user_id, email, yes, if_exists)
 
 
 @main.group()

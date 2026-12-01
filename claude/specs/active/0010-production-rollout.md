@@ -48,6 +48,7 @@ Bring production (https://refcloud.ga4gh.org, on EKS Auto Mode) up to date in **
     * the chart: the compute namespace's name as a value; Funnel on AWS (Pod Identity, no keys); workers that reserve their executors' CPU and memory; policies that work under EKS's policy agent;
     * the demo script works against any deployment (`REFCLOUD_DEMO_BASE_URL`), and tries `nextflow-aws-us-east-2`;
   * the researcher UI's My Runs page;
+  * the testing framework ([spec 0016](0016-add-testing-framework.md)): `refcloud user delete` in the admin CLI, which also revokes the user's Hydra sessions, so Hydra's network policy now admits the admin CLI pod on its admin port, as Kratos's does (no values change); core-api's hourly sweep of run files whose rows are gone; and the journey tests, run during the rollout;
   * the admin CLI ([spec 0015](../archive/0015-improve-admin-cli.md)): `dataset curated list|init|onboard` replace `dataset init` and `dataset onboard`, and `visa list-requests` shows each requester's email and name from Kratos's admin API. The chart sets the admin CLI's `KRATOS_ADMIN_URL`, and Kratos's network policy now admits the admin CLI pod on the admin port (no values change);
   * the docs update.
 

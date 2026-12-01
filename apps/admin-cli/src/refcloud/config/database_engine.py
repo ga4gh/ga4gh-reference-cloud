@@ -30,6 +30,10 @@ class DatabaseEngine:
         self._passport_user_visa_assertion_table = self._metadata.tables["passport_user_visa_assertion"]
         self._compute_platform_table = self._metadata.tables["compute_platform"]
         self._compute_platform_workflow_table = self._metadata.tables["compute_platform_workflow"]
+        self._compute_run_table = self._metadata.tables["compute_run"]
+        self._compute_task_table = self._metadata.tables["compute_task"]
+        self._passport_user_table = self._metadata.tables["passport_user"]
+        self._data_connect_search_table = self._metadata.tables["data_connect_search"]
         self._drs_object_table = self._metadata.tables["drs_object"]
         self._drs_object_alias_table = self._metadata.tables["drs_object_alias"]
         self._drs_object_checksum_table = self._metadata.tables["drs_object_checksum"]
@@ -291,6 +295,55 @@ class DatabaseEngine:
 
     def insert_refget_sequence_alias(self, **kwargs):
         return self._insert(self._refget_sequence_alias_table, **kwargs)
+
+    # a run is finished in these states (core-api's ComputeRunStates.TERMINAL); any other means it isn't yet
+    TERMINAL_RUN_STATES = ("COMPLETE", "EXECUTOR_ERROR", "SYSTEM_ERROR", "CANCELED", "PREEMPTED")
+
+    def list_unfinished_runs(self, user_id):
+        run = self._compute_run_table
+        stmt = (
+            select(run.c.id, run.c.compute_platform_id, run.c.state)
+            .where(and_(run.c.user_id == user_id, run.c.state.not_in(self.TERMINAL_RUN_STATES)))
+            .order_by(run.c.created_at)
+        )
+        with self._engine.connect() as conn:
+            return conn.execute(stmt).all()
+
+    def _count_user_rows(self, conn, user_id):
+        counts = {}
+        for name, table, column in self._user_tables():
+            stmt = select(func.count()).select_from(table).where(column == user_id)
+            counts[name] = conn.execute(stmt).scalar_one()
+        return counts
+
+    def _user_tables(self):
+        # (name, table, the column holding the user id). tasks before runs, and passport_user (whose access requests
+        # are deleted with it, ON DELETE CASCADE) after its requests are counted
+        return [
+            (
+                "access_requests",
+                self._passport_user_visa_assertion_table,
+                self._passport_user_visa_assertion_table.c.user_id,
+            ),
+            ("tasks", self._compute_task_table, self._compute_task_table.c.user_id),
+            ("runs", self._compute_run_table, self._compute_run_table.c.user_id),
+            ("saved_searches", self._data_connect_search_table, self._data_connect_search_table.c.user_id),
+            ("passport_user", self._passport_user_table, self._passport_user_table.c.id),
+        ]
+
+    def count_user_rows(self, user_id):
+        """How many rows of each kind the refcloud holds for the user"""
+        with self._engine.connect() as conn:
+            return self._count_user_rows(conn, user_id)
+
+    def delete_user_rows(self, user_id):
+        """Deletes every row the refcloud holds for the user, in one transaction, and returns how many of each"""
+        with self._engine.begin() as conn:  # single transaction, rolled back if any delete fails
+            counts = self._count_user_rows(conn, user_id)
+            for name, table, column in self._user_tables():
+                if name != "access_requests":  # deleted with passport_user
+                    conn.execute(delete(table).where(column == user_id))
+        return counts
 
     def delete_dataset(self, id):
         stmt = delete(self._dataset_table).where(self._dataset_table.c.id == id)

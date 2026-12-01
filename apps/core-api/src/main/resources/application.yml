@@ -210,6 +210,10 @@ ga4gh:
         poll-interval: 5s
         cancel-grace-period: 2m
         launch-timeout: 30s
+        # the files of runs whose rows are gone (a deleted user, a deleted platform) are deleted by a sweep, once
+        # unchanged for the grace period
+        orphan-sweep-interval: 1h
+        orphan-grace-period: 1h
       # WES (Task 8)
       wes:
         # bundled workflow paths (compute/workflows/nextflow/<name>) resolve from here: the repo root locally

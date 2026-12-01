@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +49,9 @@ public class FakeS3Client implements S3Client {
 
     public final Map<String, byte[]> objects = new TreeMap<>();
 
+    // each object's modification time, set when it's written; tests can backdate one
+    public final Map<String, Instant> modified = new TreeMap<>();
+
     public final Map<String, Map<Integer, byte[]>> uploads = new TreeMap<>();
 
     public int puts;
@@ -57,6 +61,7 @@ public class FakeS3Client implements S3Client {
     @Override
     public PutObjectResponse putObject(PutObjectRequest request, RequestBody body) {
         objects.put(request.bucket() + "/" + request.key(), read(body));
+        modified.put(request.bucket() + "/" + request.key(), Instant.now());
         puts++;
         return PutObjectResponse.builder().eTag("\"etag\"").build();
     }
@@ -107,6 +112,7 @@ public class FakeS3Client implements S3Client {
                 matching.add(S3Object.builder()
                         .key(key)
                         .size((long) entry.getValue().length)
+                        .lastModified(modified.get(entry.getKey()))
                         .build());
             }
         }
@@ -122,6 +128,7 @@ public class FakeS3Client implements S3Client {
     @Override
     public DeleteObjectResponse deleteObject(DeleteObjectRequest request) {
         objects.remove(request.bucket() + "/" + request.key());
+        modified.remove(request.bucket() + "/" + request.key());
         return DeleteObjectResponse.builder().build();
     }
 
@@ -129,6 +136,7 @@ public class FakeS3Client implements S3Client {
     public DeleteObjectsResponse deleteObjects(DeleteObjectsRequest request) {
         for (ObjectIdentifier object : request.delete().objects()) {
             objects.remove(request.bucket() + "/" + object.key());
+            modified.remove(request.bucket() + "/" + object.key());
         }
         return DeleteObjectsResponse.builder().build();
     }
@@ -156,6 +164,7 @@ public class FakeS3Client implements S3Client {
             joined.writeBytes(parts.get(part.partNumber()));
         }
         objects.put(request.bucket() + "/" + request.key(), joined.toByteArray());
+        modified.put(request.bucket() + "/" + request.key(), Instant.now());
         return CompleteMultipartUploadResponse.builder().build();
     }
 

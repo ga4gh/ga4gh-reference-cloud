@@ -85,7 +85,7 @@ Helm mode runs compute (WES and TES) in the cluster ([spec 0011](../../claude/sp
 
 ### Network Policies
 
-The chart's NetworkPolicies (`charts/app/templates/common/network-policies.yaml`) let each pod accept only the traffic it needs. The researcher UI, docs, core-api and the Kratos and Hydra public APIs accept traffic from the ingress and from the pods that call them. Hydra's admin API accepts only the researcher UI and the `setup-postdeploy` Job, and Kratos's admin API only the admin CLI pod (its `visa list-requests` shows who asked) and health probes. The template's header has the full table. A new in-cluster caller (a new internal URL) needs a rule there, or its requests time out.
+The chart's NetworkPolicies (`charts/app/templates/common/network-policies.yaml`) let each pod accept only the traffic it needs. The researcher UI, docs, core-api and the Kratos and Hydra public APIs accept traffic from the ingress and from the pods that call them. Hydra's admin API accepts only the researcher UI, the `setup-postdeploy` Job and the admin CLI pod (its `user delete` revokes the user's sessions), and Kratos's admin API only the admin CLI pod (`visa list-requests` shows who asked, `user delete` deletes identities) and health probes. The template's header has the full table. A new in-cluster caller (a new internal URL) needs a rule there, or its requests time out.
 
 In minikube, Calico enforces them. To check that a pod can't reach an admin API:
 

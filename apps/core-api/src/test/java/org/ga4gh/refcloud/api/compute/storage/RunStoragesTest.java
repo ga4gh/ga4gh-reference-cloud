@@ -21,7 +21,12 @@ public class RunStoragesTest {
 
     // a 2 minute cancel grace period, as in application.yml; the margin is 5 minutes
     private static final ComputeRunConfig RUN_CONFIG = new ComputeRunConfig(
-            URI.create("http://localhost:8080"), Duration.ofSeconds(5), Duration.ofMinutes(2), Duration.ofSeconds(30));
+            URI.create("http://localhost:8080"),
+            Duration.ofSeconds(5),
+            Duration.ofMinutes(2),
+            Duration.ofSeconds(30),
+            Duration.ofHours(1),
+            Duration.ofHours(1));
 
     // a kubernetes connection on S3 storage whose runs can last maxRunSeconds, with credentials of up to
     // credentialSeconds (unset: the default, 3600)

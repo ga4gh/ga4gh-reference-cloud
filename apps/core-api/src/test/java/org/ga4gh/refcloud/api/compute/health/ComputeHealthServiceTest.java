@@ -73,7 +73,9 @@ public class ComputeHealthServiceTest {
                 URI.create("http://localhost:8080"),
                 Duration.ofSeconds(5),
                 Duration.ofMinutes(2),
-                Duration.ofSeconds(30));
+                Duration.ofSeconds(30),
+                Duration.ofHours(1),
+                Duration.ofHours(1));
         return new ComputeHealthService(connections, checker, new RunStorages(connections, null, runConfig));
     }
 

@@ -5,6 +5,7 @@ import json
 import socket
 import threading
 import time
+import urllib.parse
 
 import pytest
 
@@ -23,6 +24,8 @@ class StandInKratos(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         StandInKratos.paths.append(self.path)
+        if self.path.startswith("/admin/identities?"):
+            return self.search()
         identity_id = self.path.removeprefix("/admin/identities/")
         if identity_id == "slow":
             time.sleep(2)
@@ -36,6 +39,25 @@ class StandInKratos(http.server.BaseHTTPRequestHandler):
             self.answer(200, '{"id": "no-traits"}')
         else:
             self.answer(404, '{"error": {"code": 404, "status": "Not Found"}}')
+
+    # GET /admin/identities?credentials_identifier=<email>: a list, empty without a match
+    def search(self):
+        email = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)["credentials_identifier"][0]
+        if email == "not-a-list@example.org":
+            return self.answer(200, '{"error": "not a list"}')
+        matches = [identity for identity in IDENTITIES.values() if identity["traits"]["email"] == email.lower()]
+        self.answer(200, json.dumps(matches))
+
+    def do_DELETE(self):
+        StandInKratos.paths.append(f"DELETE {self.path}")
+        identity_id = self.path.removeprefix("/admin/identities/")
+        if identity_id == "server-error":
+            self.answer(500, '{"error": {"code": 500}}')
+        elif identity_id in IDENTITIES:
+            self.send_response(204)
+            self.end_headers()
+        else:
+            self.answer(404, '{"error": {"code": 404}}')
 
     def answer(self, status, body):
         data = body.encode()
@@ -129,3 +151,36 @@ def test_only_http_urls(url):
 def test_the_default_url(monkeypatch):
     monkeypatch.setattr(kratos_admin.EnvConfig(), "KRATOS_ADMIN_URL", "http://kratos:4434/")
     assert KratosAdmin().base_url == "http://kratos:4434"
+
+
+# ---- user delete's calls (spec 0016)
+
+
+def test_find_an_identity_by_email(kratos_url):
+    found = KratosAdmin(kratos_url).find_identity_by_email("ada.example@example.org")
+    assert found == ("full", Identity("ada.example@example.org", "Ada", "Example"))
+    assert StandInKratos.paths == ["/admin/identities?credentials_identifier=ada.example%40example.org"]
+
+
+def test_no_identity_has_the_email(kratos_url):
+    assert KratosAdmin(kratos_url).find_identity_by_email("nobody@example.org") is None
+
+
+def test_a_search_that_isnt_a_list(kratos_url):
+    with pytest.raises(KratosUnavailableError, match="wasn't a list of identities"):
+        KratosAdmin(kratos_url).find_identity_by_email("not-a-list@example.org")
+
+
+def test_delete_an_identity(kratos_url):
+    assert KratosAdmin(kratos_url).delete_identity("full") is True
+    assert StandInKratos.paths == ["DELETE /admin/identities/full"]
+
+
+def test_deleting_an_identity_that_is_gone(kratos_url):
+    # a rerun after an interrupted user delete
+    assert KratosAdmin(kratos_url).delete_identity("nobody") is False
+
+
+def test_a_failed_delete(kratos_url):
+    with pytest.raises(KratosUnavailableError, match="HTTP 500"):
+        KratosAdmin(kratos_url).delete_identity("server-error")

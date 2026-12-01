@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -12,6 +13,8 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -173,6 +176,56 @@ public class SharedFilesystemRunStorage implements RunStorage {
                 log.warn("could not fully remove {}/{}: {}", location, name, exception.toString());
             }
         }
+    }
+
+    // each directory in runs/, and the newest modification time of anything in it (links aren't followed)
+    @Override
+    public List<StoredRun> listRuns() throws IOException {
+        Path runs = root.resolve("runs");
+        if (!Files.isDirectory(runs, LinkOption.NOFOLLOW_LINKS)) {
+            return List.of();
+        }
+        List<StoredRun> stored = new ArrayList<>();
+        try (DirectoryStream<Path> children = Files.newDirectoryStream(runs)) {
+            for (Path child : children) {
+                if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
+                    stored.add(new StoredRun(child.toString(), newestModification(child)));
+                }
+            }
+        }
+        return stored;
+    }
+
+    @Override
+    public void deleteRun(String location) throws IOException {
+        // only a directory directly in runs/: "runs/x/.." or "runs/../elsewhere" normalize to something else
+        Path run = directory(location).normalize();
+        if (!root.resolve("runs").normalize().equals(run.getParent())) {
+            throw new IllegalArgumentException("run location " + location + " isn't a run in " + root);
+        }
+        deleteRecursively(run);
+    }
+
+    private static Instant newestModification(Path directory) throws IOException {
+        Instant[] newest = {Instant.EPOCH};
+        Files.walkFileTree(directory, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
+                newest[0] = later(newest[0], attributes.lastModifiedTime().toInstant());
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                newest[0] = later(newest[0], attributes.lastModifiedTime().toInstant());
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return newest[0];
+    }
+
+    private static Instant later(Instant a, Instant b) {
+        return a.isAfter(b) ? a : b;
     }
 
     // a file can be created in the storage root. a missing root is unhealthy, not created: setup creates it
