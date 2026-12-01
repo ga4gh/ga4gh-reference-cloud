@@ -187,11 +187,12 @@ export function formatSize(bytes: number): string {
   const units = ["kB", "MB", "GB", "TB"];
   let value = bytes / 1000;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
+  // decided on the rounded value, so 999.6 kB shows as 1.0 MB (not 1000 kB), and 9.96 kB as 10 kB (not 10.0 kB)
+  while (value >= 999.5 && unit < units.length - 1) {
     value /= 1000;
     unit++;
   }
-  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+  return `${value.toFixed(value < 9.95 ? 1 : 0)} ${units[unit]}`;
 }
 
 // this app's proxy for one of a run's output files: core-api's own URL can't be linked to, since a plain link can't

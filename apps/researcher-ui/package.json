@@ -36,6 +36,9 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/typography": "^0.5.19",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.12",
     "@types/node": "25.9.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -47,6 +50,7 @@
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
     "eslint-config-prettier": "10.1.8",
+    "jsdom": "31.0.1",
     "postcss": "^8.5.15",
     "prettier": "3.9.10",
     "tailwindcss": "^4.3.3",

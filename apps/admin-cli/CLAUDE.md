@@ -65,6 +65,8 @@ Tests run in CI on every pull request that changes the admin CLI (`.github/workf
 * Run all tests: `uv run pytest`. With coverage (reported, no threshold): `uv run pytest --cov --cov-report=term --cov-report=html` (report in `htmlcov/`).
 * Run specific tests: `uv run pytest tests/test_cli_smoke.py`, one test: `uv run pytest tests/test_cli_smoke.py::test_curated_datasets_are_valid`, or by name: `uv run pytest -k curated`.
 * Tests live in `tests/`. Unit tests never touch a real database or Kratos: use stand-ins (and click's `CliRunner` for commands). Ruff allows `assert` there (`S101` is ignored for `tests/**`), and Pyright checks them too.
+* Stand-ins (`tests/conftest.py`): the `fake_database` fixture is a `MagicMock` that handlers get from `DatabaseEngine()` once installed in their modules (`fake_database.install("refcloud.handlers.visa.status")`); set its methods' return values per test. Kratos is a fake client patched over `KratosAdmin`, or a local HTTP server for `KratosAdmin` itself (`tests/test_kratos_admin.py`); `git ls-remote` and TRS requests are stubbed (`tests/test_sources.py`). Every identity in a test is made up.
+* A test that pins a fixed bug says so in a comment (what used to happen, and the spec).
 
 ---
 

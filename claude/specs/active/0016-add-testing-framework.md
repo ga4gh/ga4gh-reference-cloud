@@ -161,6 +161,35 @@ Built 2026-12-01:
 * **researcher-ui (Vitest, React Testing Library):** `utils/` (passport visas, workflow runs, the GA4GH proxy's path handling), the API routes that forward to core-api (the passport is passed on, paths are checked), and the workflow runs list and cancel dialog.
 * Both run in their `test-<app>.yml`.
 
+**Decisions (Task 2):**
+
+Agreed 2026-12-01 (the user):
+1. **Bugs the tests expose:** small ones are fixed in this task, with the test that catches them, and each is listed here. Larger ones go to Future Directions.
+
+Built 2026-12-01:
+
+2. **admin-cli: 134 tests** (from 9), never touching a database, Kratos or the network. `tests/conftest.py`'s `fake_database` fixture stands in for `DatabaseEngine` in the handler modules it's installed in.
+   * `test_curated_datasets.py`: every status (including a table without objects, and an extra registered table), the onboard refusals and their messages, `curated list`'s table, and each validation rule;
+   * `test_visa_status.py`: every allowed and refused transition, an unknown visa, no request, and a concurrent change;
+   * `test_list_requests.py`: found, gone and unnamed users, one lookup per user, Kratos failing midway (no further calls), an invalid `KRATOS_ADMIN_URL`, the table, the filters, and no Kratos call without requests;
+   * `test_kratos_admin.py`, against a local HTTP server: identities, optional names, 404, 500, non-JSON, no traits, the ID encoded into one path segment, a timeout, nothing listening, no proxy even when one is configured, and only `http`/`https` URLs;
+   * `test_compute_connections.py`, `test_compute_limits.py` and `test_sources.py`: the connections file (and the shipped local one), per-user limits and their ceilings, GitHub URLs, pinning refs (lightweight and annotated tags, branches, short shas, git failing or missing), and TRS descriptors and requests.
+
+   Coverage: 51% of lines overall (from 28%); the modules tested here 77–100%.
+3. **researcher-ui: 67 tests** (from 3). New dev dependencies (installed with the two-week cutoff; no locked package changed; the audit still passes): `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.12, `jsdom` 31.0.1.
+   * `utils/workflowRuns.test.ts`: states, `mergeRuns` (newest first, times compared as numbers, ties, holding back runs older than a platform's unloaded pages, several platforms with more, a failed platform, no submission time), durations, sizes, output links, `lastLines`;
+   * `utils/api/ga4ghProxy.test.ts`: the passport forwarded (or anonymous), query parameters, errors passed through, 502 and 500, POST, streaming with core-api's headers, safe download names, `encodeSegments`;
+   * `app/api/ga4gh/proxyRoutes.test.ts`: the runs list, cancel, logs, outputs and TES task routes through their handlers: what reaches core-api, and what's refused with 400 before it does;
+   * `CancelRunButton.test.tsx` and `WorkflowRunsClient.test.tsx` (jsdom): the dialog (nothing sent before confirming, one POST, buttons disabled while sending, refusals, reopening), and the list (merged across platforms, unapproved platforms never asked, 20 per page, Load more, a failing or unreachable platform, no access, no runs, platforms fetched in the browser, and failing).
+
+   Coverage: 11% of lines overall (most pages aren't covered by this task). Prettier, ESLint, types, Semgrep and `next build` pass.
+4. **Bugs found and fixed, each pinned by a test:**
+   * **admin-cli, per-user limits:** `--max-task-memory-gb nan` (or `sNaN`) crashed with a traceback (`InvalidOperation`: `Decimal` parses NaN, which can't be compared with zero), and `Infinity` was accepted (for `--monthly-core-hours`, whose connection ceiling can be unset, it would reach the database). Decimal limits must now be finite (`parse_limits`).
+   * **admin-cli, allowlist sources:** `https://github.com/owner/..` (or `.`) was accepted as a repository; with a full commit sha (which skips `git ls-remote`) it made an allowlist entry whose workflow URL could never be fetched. `github_repository` refuses `.` and `..` names.
+   * **admin-cli, TRS requests:** a server closing the connection mid-response escaped `_fetch_json` as a traceback (urllib doesn't wrap `getresponse()` errors in `URLError`), the same gap spec 0015 fixed in `KratosAdmin`. It now catches `OSError` and `http.client.HTTPException`.
+   * **researcher-ui, file sizes:** `formatSize` chose the unit before rounding, so 999,600 bytes showed as "1000 kB" (not "1.0 MB") and 9,960 bytes as "10.0 kB" (not "10 kB").
+5. **Docs:** both apps' `CLAUDE.md` testing sections describe the stand-ins and conventions (the `fake_database` fixture; component tests in jsdom with their mocks and the dialog methods; API routes tested through their handlers; tests that pin a fixed bug say so).
+
 ### Task 3: Deleting a user (admin CLI)
 
 * **`refcloud user delete`** (by user ID, or by email, looked up in Kratos), for the journey's cleanup and for admins. It refuses while the user has active runs, then deletes (decision 16): the user's refcloud rows (one transaction), Hydra's sessions for the subject, then the Kratos identity, and says what it removed.
