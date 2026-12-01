@@ -3,7 +3,7 @@
 | Workflows | Purpose |
 |-|-|
 | `static-analysis-<app>.yml` | Static analysis for one app or context (required PR checks) |
-| `test-<app>.yml` | Tests for one app (required PR checks): unit tests with coverage, and the docs site's and researcher UI's production builds. `.github/scripts/test-summary.py` writes each run's test counts and coverage to its summary page; reports are uploaded as artifacts for 7 days. `./scripts/refcloud-test.sh` runs the same locally |
+| `test-<app>.yml` | Tests for one app (required PR checks): unit tests with coverage, core-api's and the admin CLI's integration tests (Testcontainers, in the runner's Docker), and the docs site's and researcher UI's production builds. `.github/scripts/test-summary.py` writes each run's test counts and coverage to its summary page; reports are uploaded as artifacts for 7 days. `./scripts/refcloud-test.sh` runs the same locally |
 | `push-docker-image-<app>.yml` | Builds and pushes an app image to ECR on pushes to `develop`, via the reusable `push-docker-image.yml`. `app-path` is the build context: core-api and the admin CLI build from the repo root (`app-path: .`, with `dockerfile`), to bundle `compute/workflows/`. Tags: the `git describe` tag, `sha-<commit>`, and `develop` (only from `develop`, so a branch added to a caller's triggers for testing leaves it alone) |
 
 ## Conventions
