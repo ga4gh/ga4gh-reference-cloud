@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - develop
+      - ja-iss-47-testing-framework
 permissions:
   contents: read
   id-token: write
