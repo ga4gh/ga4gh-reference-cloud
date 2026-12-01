@@ -62,13 +62,17 @@ Ruff and Pyright are pinned in the `dev` dependency group (`uv.lock`), so local 
 
 ### Testing
 
-Tests run in CI on every pull request that changes the admin CLI (`.github/workflows/test-admin-cli.yml`, required check `Test (admin-cli)`). `./scripts/refcloud-test.sh admin-cli` runs the same from the repo root. pytest and pytest-cov are pinned in the `dev` group; config in `pyproject.toml`.
+Tests run in CI on every pull request that changes the admin CLI (`.github/workflows/test-admin-cli.yml`, required check `Test (admin-cli)`). `./scripts/refcloud-test.sh admin-cli` runs the same (unit and integration tests) from the repo root. pytest, pytest-cov and testcontainers are pinned in the `dev` group; config in `pyproject.toml`.
 
-* Run all tests: `uv run pytest`. With coverage (reported, no threshold): `uv run pytest --cov --cov-report=term --cov-report=html` (report in `htmlcov/`).
+* Run the unit tests: `uv run pytest`. With coverage (reported, no threshold): `uv run pytest --cov --cov-report=term --cov-report=html` (report in `htmlcov/`).
 * Run specific tests: `uv run pytest tests/test_cli_smoke.py`, one test: `uv run pytest tests/test_cli_smoke.py::test_curated_datasets_are_valid`, or by name: `uv run pytest -k curated`.
 * Tests live in `tests/`. Unit tests never touch a real database or Kratos: use stand-ins (and click's `CliRunner` for commands). Ruff allows `assert` there (`S101` is ignored for `tests/**`), and Pyright checks them too.
 * Stand-ins (`tests/conftest.py`): the `fake_database` fixture is a `MagicMock` that handlers get from `DatabaseEngine()` once installed in their modules (`fake_database.install("refcloud.handlers.visa.status")`); set its methods' return values per test. Kratos is a fake client patched over `KratosAdmin`, or a local HTTP server for `KratosAdmin` itself (`tests/test_kratos_admin.py`); `git ls-remote` and TRS requests are stubbed (`tests/test_sources.py`). Every identity in a test is made up.
 * A test that pins a fixed bug says so in a comment (what used to happen, and the spec).
+* **Integration tests** (spec 0016, Task 7): `tests/integration/`, run with `uv run pytest -m integration` (needs Docker); `pyproject.toml`'s `addopts` (`-m "not integration"`) leaves them out of plain `uv run pytest`, and `tests/integration/conftest.py` marks everything there. CI runs them after the unit tests, in the same workflow, which also runs for changes to core-api's changelog and `deploy/local/ory/`.
+  * The session's `services` fixture starts Postgres (the `data_connect_reader` role first, then core-api's changelog applied by the Liquibase image with the migration image's command), Kratos and Hydra (`DSN=memory`, the local configs mounted read-only), with images pinned by digest (keep them in sync with core-api's Liquibase `Dockerfile` and `deploy/local/docker-compose.yml`). It points the environment at them (plus a temporary connections file and the repo's bundled workflows), resets the `EnvConfig` and `DatabaseEngine` singletons so they read it, and asserts the CLI's config names the containers before any test runs: the tests delete data.
+  * `db` empties the tables first and gives a connection for writing rows (as core-api would) and checking results; `kratos` deletes every identity first and creates made-up ones through the admin API; `refcloud(*args)` runs the CLI in-process with `CliRunner`. Onboarding's S3 listing is stubbed (`monkeypatch` the curated dataset's `custom_onboarding_function`).
+  * They cover what the stand-ins can't: the SQL against the real schema (constraints, cascades, enums), and the Kratos and Hydra admin API calls (`visa list-requests`, `user delete`).
 
 ---
 

@@ -311,6 +311,7 @@ Built 2026-12-01:
    * Data Connect gives a bigint (refget's `length`) as a string, by its data model's type mapping;
    * the 1000 Genomes objects' DRS checksum is S3's ETag (the MD5 of a single-part upload), not an `md5` entry: the compute demo compares the first checksum the same way. `drsMd5` takes an `md5`, or else a single-part ETag, and fails clearly otherwise.
 8. **Runs: passed locally,** from the host (each journey, then both together in about a minute) and inside the cluster with `helm test` (both in 53 s, after rebuilding the journey image in minikube under the release's tag: the redeploy had built it before the fixes above). No test users were left after any run, failed ones included.
+
 ### Task 7: Integration tests
 
 * **core-api (Testcontainers):** Postgres with the Liquibase changelog applied, and:
@@ -320,6 +321,44 @@ Built 2026-12-01:
 * **admin-cli:** its database commands against Postgres with the changelog, and `list-requests` and `user delete` against a throwaway Kratos.
 * They run in the `test-<app>.yml` workflows (Docker is available on GitHub's runners).
 * **A test that boots core-api uses a temporary connections file** (and storage), never `deploy/local/compute/connections.yml`: against the test's database, the run-file sweep (Task 3) would treat the local runs' files as orphaned (Task 3, decision 7).
+
+**Decisions (Task 7):**
+
+Agreed 2026-12-01 (the user):
+1. **core-api's integration tests are their own source set and Gradle task** (`src/integrationTest`, `./gradlew integrationTest`), so `./gradlew test` stays Docker-free.
+2. **`./scripts/refcloud-test.sh` runs the integration tests by default,** checking that Docker is running; `--unit` skips them.
+3. **The defaults:** the schema comes from the Liquibase image the migration image is built from (4.33.0), run by Testcontainers next to Postgres with the migration image's command, after creating `data_connect_reader` (Spring Boot's managed Liquibase 5 isn't used: its licence changed); core-api: `@DataJpaTest` repository tests, spec 0008's request checks, and the security chains end to end with a local JWKS and a temporary connections file, on TestNG; admin-cli: its database commands, and `list-requests` and `user delete` against in-memory Kratos and Hydra, marked `integration`; integration steps in `test-core-api.yml` and `test-admin-cli.yml`.
+
+Decided while building:
+
+4. **Request checks use the whole application, not `@WebMvcTest` slices.** WES's checks (the allowlist, `s3://` values, limits, quotas, DRS inputs) live in `WesRunService` and read the database, so a controller slice would mock exactly what's under test. `ApplicationIntegrationTest` (`@SpringBootTest` with MockMvc) boots it once, and every class shares the cached context. In it, the compute connection is the test one, under `build/` (its health check mocked to pass), and run preparation and the host process runner are mocks, so no engine, download or workflow copy runs. The schedulers wait an hour.
+
+Built 2026-12-01:
+
+5. **core-api: 32 tests in 5 classes, about 13 s locally including the containers.** Coverage is 31.5% of lines, reported only.
+   * `ComputeRepositoriesIT` (7): run and task keyset paging, ties included; the task filters; the per-user and connection-wide core-hour sums; counts by state; `findByConnectionAndStates`; in-flight and waiting tasks; run tokens finding only active runs; `hasVisaAssertion`.
+   * `VisaRepositoriesIT` (4): Data Connect visibility (a compute platform's visa grants no dataset access); a dataset's visa; the database refusing a visa that gates nothing, or both a dataset and a platform.
+   * `SecurityChainsIT` (8): the public paths; DRS open and gated data; expired, forged, wrong-issuer and malformed passports (401); Data Connect's 401 in its own error format; the fallback chain; the Kratos webhook's basic auth; WES with and without approval; a run token refused on WES, DRS and (for no active run) TES; unknown platforms (404) and unhealthy ones (503 with `Retry-After`, and service-info saying `unhealthy`).
+   * `WesRunsIT` (9): a run accepted and queued in the connection's storage, handed to preparation; every refusal with its status and message (the allowlist, workflow type, engine, engine parameters, attachments, `s3://` values, malformed parameters and tags, another host's DRS objects, an unreadable object, inputs over the limit, the concurrent-run limit, the monthly quota, a disabled platform); listing with paging and ownership; outputs only from inside `outputs/` (a symlink out is 404, `..` is refused by the firewall); logs; cancelling.
+   * `TesTasksIT` (4): researchers read their tasks but can't create any; a run's token sees only its run's tasks, gets 403 on another platform, creates tasks only with files inside the run's directory, and doesn't work once the run has ended.
+   * The support classes are in `testsupport/`: `TestDatabase`, `TestJwks`, `TestConnections`, `TestRows` and the two base classes. Images are pinned by digest.
+   * `build.gradle` has the source set, the task and its coverage report (`build/reports/jacoco/integrationTest/`). It passes in the changelog's path and the connections file (under `build/`, set before the JVM starts). Checkstyle and SpotBugs skip the integration tests, as they do the unit tests, and `staticAnalysis` compiles them.
+   * Testcontainers 2.0.5 comes from Spring Boot's BOM (`testcontainers-postgresql`). The lockfile is refreshed and the audit is clean.
+6. **admin-cli: 6 tests in `tests/integration/`, about 8 s.**
+   * Datasets: seed, then a curated dataset's init, onboard (with the S3 listing stubbed), the refusal to onboard it again, reset (access kept) and delete (cascades).
+   * Compute platforms: an unknown connection and a limit above the connection's are refused; created disabled with its visa; a bundled allowlist entry (an unknown one refused); enable; a rename that renames the visa; delete, cascading to the allowlist and access requests.
+   * Visa transitions: only the allowed ones succeed.
+   * `list-requests`: names from Kratos, with a user Kratos doesn't know shown as unknown.
+   * `user delete` by email, in any case: the user's rows, Hydra sessions and Kratos identity go, and nobody else's; a second delete fails, or says "nothing to delete" with `--if-exists`; a user with an unfinished run is refused, with nothing deleted.
+   * The `services` fixture asserts that the CLI's config names the containers before any test runs, since the tests delete data.
+   * `testcontainers` 4.15.0 is a dev dependency. `certifi` and `charset-normalizer` are locked at 2026.10.23 and 3.5.2, because the versions uv picked were under two weeks old. The audit is clean.
+7. **CI:** `test-core-api.yml` and `test-admin-cli.yml` run the integration tests after the unit tests, even when a unit test failed, with their own summaries and uploaded reports. The admin CLI's path filter adds core-api's changelog and `deploy/local/ory/`. `static-analysis-core-api.yml` also compiles the integration tests. actionlint and zizmor are clean.
+8. **`./scripts/refcloud-test.sh`** gained `--unit` and the Docker check, and runs `./gradlew --continue test integrationTest` (shellcheck clean). Checked both ways for core-api and the admin CLI.
+9. **Found while building:**
+   * **`WesRunController.hasAttachment` checked the request's own type** for a multipart request. Under MockMvc the controller gets Spring Security's wrapper around it, so an attachment went unnoticed and the run was accepted. Real Tomcat refused it (400, checked once against a real server), because there the DispatcherServlet's multipart request is outermost. It now looks through wrappers (`WebUtils.getNativeRequest`), so the wrapper order doesn't matter; `WesRunsIT` pins it.
+   * **Test-writing gotchas,** in core-api's `CLAUDE.md`: MockMvc's `param()` adds a value rather than replacing one (Spring joins repeated values with commas), so two refusals first passed for the wrong reason. TestNG runs `dependsOnMethods` tests after every other class's.
+   * A run token for another platform's TES is 403 (a valid token for the wrong platform), not 401. That is now asserted.
+10. **Docs:** core-api's and the admin CLI's `README.md` and `CLAUDE.md` (running the tests, how the fixtures work), and the root `CLAUDE.md` (`--unit`, Docker).
 
 ### Task 8: Docs, the rollout, and checks
 

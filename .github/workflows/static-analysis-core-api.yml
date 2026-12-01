@@ -67,7 +67,7 @@ jobs:
       # checkstyle and spotbugs need compiled classes, so only the formatting step runs when compilation fails
       - name: Compile (javac, warnings as errors)
         id: compile
-        run: ./gradlew compileJava compileTestJava
+        run: ./gradlew compileJava compileTestJava compileIntegrationTestJava
 
       - name: Check formatting (spotless, palantir-java-format)
         if: ${{ !cancelled() }}

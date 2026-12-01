@@ -106,15 +106,18 @@ It stops at the first failure and says what's done; running it again is always s
 
 ## Tests
 
-Unit tests (pytest) run in CI on every pull request that changes the admin CLI. They never touch a real database or Kratos. Run them locally before opening a PR:
+Unit tests and integration tests (pytest) run in CI on every pull request that changes the admin CLI. Run them locally before opening a PR:
 
 | Task | Command |
 |-|-|
-| All tests | `uv run pytest` |
+| Unit tests | `uv run pytest` |
 | With coverage (reported, with no threshold; report in `htmlcov/`) | `uv run pytest --cov --cov-report=term --cov-report=html` |
 | One file, or tests by name | `uv run pytest tests/test_cli_smoke.py`, `uv run pytest -k curated` |
+| Integration tests (need Docker) | `uv run pytest -m integration` |
 
-From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+The unit tests never touch a real database or Kratos. The integration tests (`tests/integration/`) run the commands against throwaway services in Docker (Testcontainers): Postgres migrated with core-api's changelog by the Liquibase image, and Kratos and Hydra in memory with the local configs (`deploy/local/ory/`). They never use the local refcloud's database or Ory, so they're safe while it runs. Plain `uv run pytest` leaves them out.
+
+From the repo root, `./scripts/refcloud-test.sh` runs every app's tests (`--unit` skips the integration tests).
 
 ## Static Analysis
 

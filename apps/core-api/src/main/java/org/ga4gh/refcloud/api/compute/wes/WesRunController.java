@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.util.WebUtils;
 
 // WES 1.1.0 runs for one compute platform (Task 8). every call needs the platform's visa; each researcher sees only
 // their own runs. unknown/disabled (404) and unhealthy (503) platforms are handled earlier, by
@@ -158,12 +159,14 @@ public class WesRunController {
     }
 
     // workflow_attachment can arrive as a file part or as a plain form field; either way it's refused
+    // the multipart request may be under other wrappers (Spring Security's, or MockMvc's ordering in the integration
+    // tests), so it's looked for through them rather than by the outermost request's type
     private static boolean hasAttachment(HttpServletRequest request) {
         if (request.getParameter("workflow_attachment") != null) {
             return true;
         }
-        return request instanceof MultipartHttpServletRequest multipart
-                && !multipart.getFiles("workflow_attachment").isEmpty();
+        MultipartHttpServletRequest multipart = WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
+        return multipart != null && !multipart.getFiles("workflow_attachment").isEmpty();
     }
 
     private ComputePlatform enabledPlatform(String platformId) {

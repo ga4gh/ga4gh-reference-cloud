@@ -66,12 +66,25 @@ jobs:
       - name: Unit tests
         run: ./gradlew test
 
+      # integration tests (spec 0016, Task 7): Testcontainers starts Postgres and the Liquibase migration image in the
+      # runner's Docker. run even when a unit test failed, so one run reports both
+      - name: Integration tests
+        if: ${{ !cancelled() }}
+        run: ./gradlew integrationTest
+
       - name: Summary (tests and coverage)
         if: ${{ !cancelled() }}
         run: >-
           python3 ../../.github/scripts/test-summary.py --title core-api
           --junit 'build/test-results/test/*.xml'
           --jacoco build/reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Summary (integration tests and coverage)
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 ../../.github/scripts/test-summary.py --title "core-api, integration"
+          --junit 'build/test-results/integrationTest/*.xml'
+          --jacoco build/reports/jacoco/integrationTest/jacocoIntegrationTestReport.xml
 
       - name: Upload test and coverage reports
         if: ${{ !cancelled() }}
@@ -81,5 +94,7 @@ jobs:
           path: |
             apps/core-api/build/reports/tests/test/
             apps/core-api/build/reports/jacoco/test/
+            apps/core-api/build/reports/tests/integrationTest/
+            apps/core-api/build/reports/jacoco/integrationTest/
           retention-days: 7
           if-no-files-found: ignore

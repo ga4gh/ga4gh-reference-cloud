@@ -41,6 +41,23 @@ repositories {
     mavenCentral()
 }
 
+// integration tests (spec 0016, Task 7): src/integrationTest, run by ./gradlew integrationTest. they start their own
+// Postgres (with the production Liquibase changelog applied by the migration image) through Testcontainers, so they
+// need Docker; ./gradlew test stays Docker-free
+sourceSets {
+    integrationTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom implementation
+    integrationTestRuntimeOnly.extendsFrom runtimeOnly
+    integrationTestCompileOnly.extendsFrom compileOnly
+    integrationTestAnnotationProcessor.extendsFrom annotationProcessor
+}
+
 // every resolved dependency version is pinned in gradle.lockfile (committed), which the dependency audit
 // (./scripts/audit-deps.sh) scans. after changing a dependency, refresh it with
 // `./gradlew dependencies --write-locks`; the build fails if the lockfile is missing or out of date
@@ -79,6 +96,15 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
 
     testImplementation 'org.testng:testng:7.12.0'
+
+    // integration tests: TestNG (with Spring's TestNG support), Spring Boot's test slices and MockMvc, Spring
+    // Security's test support, and Testcontainers. versions from Spring Boot's BOM
+    integrationTestImplementation 'org.testng:testng:7.12.0'
+    integrationTestImplementation 'org.springframework.boot:spring-boot-starter-test'
+    integrationTestImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    integrationTestImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    integrationTestImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    integrationTestImplementation 'org.testcontainers:testcontainers-postgresql'
 }
 
 jar {
@@ -102,6 +128,44 @@ test {
     }
     // coverage is reported, with no threshold (spec 0016)
     finalizedBy jacocoTestReport
+}
+
+tasks.register('integrationTest', Test) {
+    description = 'Runs the integration tests (needs Docker: Testcontainers starts Postgres)'
+    group = 'verification'
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    useTestNG()
+    shouldRunAfter test
+    // the changelog the test database is migrated with, and the compute connections file the tests write and boot
+    // core-api with (TestConnections): under build/, set before the JVM starts, so a test never reads
+    // deploy/local/compute/connections.yml and its run storage
+    systemProperty 'refcloud.integration-test.changelog', file('liquibase/dbchangelog.xml').absolutePath
+    systemProperty 'REFCLOUD_COMPUTE_CONNECTIONS_FILE',
+            layout.buildDirectory.file('integrationTest/compute/connections.yml').get().asFile.absolutePath
+    inputs.file('liquibase/dbchangelog.xml')
+    // as the unit tests: every test and its output locally, only failures and skips in CI
+    def ci = System.getenv('CI') != null
+    testLogging {
+        events = ci ? ["skipped", "failed"] : ["passed", "skipped", "failed"]
+        exceptionFormat = "full"
+        showStandardStreams = !ci
+    }
+    finalizedBy 'jacocoIntegrationTestReport'
+}
+
+tasks.register('jacocoIntegrationTestReport', JacocoReport) {
+    description = 'Coverage of the integration tests (build/reports/jacoco/integrationTest)'
+    group = 'verification'
+    dependsOn integrationTest
+    executionData integrationTest
+    sourceSets sourceSets.main
+    reports {
+        xml.required = true
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/integrationTest/jacocoIntegrationTestReport.xml')
+        html.required = true
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/integrationTest/html')
+    }
 }
 
 // coverage: build/reports/jacoco/test (html, and xml for CI's summary)
@@ -154,6 +218,8 @@ dependencies {
 // checkstyle and spotbugs analyze application code only; tests are still compiled and formatted
 tasks.named('checkstyleTest') { enabled = false }
 tasks.named('spotbugsTest') { enabled = false }
+tasks.named('checkstyleIntegrationTest') { enabled = false }
+tasks.named('spotbugsIntegrationTest') { enabled = false }
 
 tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
     reports {
@@ -165,5 +231,6 @@ tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
 tasks.register('staticAnalysis') {
     group = 'verification'
     description = 'Runs all static analysis: compile (warnings as errors), spotless, checkstyle, spotbugs + find-sec-bugs.'
-    dependsOn 'compileJava', 'compileTestJava', 'spotlessCheck', 'checkstyleMain', 'spotbugsMain'
+    dependsOn 'compileJava', 'compileTestJava', 'compileIntegrationTestJava', 'spotlessCheck', 'checkstyleMain',
+            'spotbugsMain'
 }

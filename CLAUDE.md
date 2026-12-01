@@ -19,7 +19,7 @@ High-level bash/zsh scripts are located in the `scripts/` directory. Scripts inc
 * static analysis of the GitHub Actions workflows: `./scripts/refcloud-static-analysis-workflows.sh` (bash, needs only Docker; conventions in `.github/workflows/README.md`)
 * secret scanning (gitleaks): `./scripts/refcloud-static-analysis-secrets.sh` scans the full git history (as CI does); `./scripts/refcloud-static-analysis-secrets.sh staged` scans staged changes, so run it before committing
 * journey tests (`tests/journeys/`), in the cluster: `helm --kube-context minikube test refcloud --logs` (helm mode; on AWS, see `deploy/helm/README.md`)
-* tests: `./scripts/refcloud-test.sh` runs every app's tests, as the `test-<app>.yml` workflows do (or one app: `./scripts/refcloud-test.sh core-api`); each app's own commands are in its `README.md` and `CLAUDE.md`. Needs each app's toolchain, as native mode does
+* tests: `./scripts/refcloud-test.sh` runs every app's tests, unit and integration, as the `test-<app>.yml` workflows do (or one app: `./scripts/refcloud-test.sh core-api`; `--unit` skips the integration tests); each app's own commands are in its `README.md` and `CLAUDE.md`. Needs each app's toolchain, as native mode does, and Docker for the integration tests (Testcontainers: throwaway Postgres, Kratos and Hydra, never the local refcloud's)
 
 Scripts are run from the repo root and share constants/functions in `scripts/lib/common.sh`.
 

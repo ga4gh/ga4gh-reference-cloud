@@ -23,6 +23,9 @@ jobs:
           filters: |
             admin-cli:
               - 'apps/admin-cli/**'
+              # the integration tests migrate with core-api's changelog and run Kratos and Hydra with the local configs
+              - 'apps/core-api/liquibase/dbchangelog.xml'
+              - 'deploy/local/ory/**'
               - '.github/scripts/test-summary.py'
               - '.github/workflows/test-admin-cli.yml'
 
@@ -64,11 +67,27 @@ jobs:
           --junitxml=reports/junit.xml
           --cov --cov-report=term --cov-report=xml:reports/coverage.xml --cov-report=html:reports/coverage-html
 
+      # integration tests (spec 0016, Task 7): Testcontainers starts Postgres (migrated by the Liquibase image), Kratos
+      # and Hydra in the runner's Docker. run even when a unit test failed, so one run reports both
+      - name: Integration tests (pytest -m integration)
+        if: ${{ !cancelled() }}
+        run: >-
+          uv run --no-sync pytest -m integration
+          --junitxml=reports/integration-junit.xml
+          --cov --cov-report=term --cov-report=xml:reports/integration-coverage.xml
+          --cov-report=html:reports/integration-coverage-html
+
       - name: Summary (tests and coverage)
         if: ${{ !cancelled() }}
         run: >-
           python3 ../../.github/scripts/test-summary.py --title admin-cli
           --junit reports/junit.xml --cobertura reports/coverage.xml
+
+      - name: Summary (integration tests and coverage)
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 ../../.github/scripts/test-summary.py --title "admin-cli, integration"
+          --junit reports/integration-junit.xml --cobertura reports/integration-coverage.xml
 
       - name: Upload test and coverage reports
         if: ${{ !cancelled() }}

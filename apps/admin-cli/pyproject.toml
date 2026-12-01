@@ -28,6 +28,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.4",
+    "testcontainers==4.15.0",
 ]
 
 [tool.ruff]
@@ -50,10 +51,14 @@ pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
 
-# tests: uv run pytest (spec 0016). coverage is reported, with no threshold
+# tests: uv run pytest (spec 0016). coverage is reported, with no threshold. the integration tests (tests/integration,
+# Testcontainers: they need Docker) run only when asked for: uv run pytest -m integration (a later -m wins)
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers"]
+addopts = ["--strict-markers", "-m", "not integration"]
+markers = [
+    "integration: needs Docker; runs the CLI against Postgres (migrated with core-api's changelog), Kratos and Hydra in containers",
+]
 
 [tool.coverage.run]
 source = ["refcloud"]

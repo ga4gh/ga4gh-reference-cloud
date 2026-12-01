@@ -8,7 +8,8 @@ This repo serves as the refcloud's core backend layer.
 
 ### Directory Layout
 * `src/main` - Main Java/Spring Boot application code
-* `src/test/` - Unit and integration tests
+* `src/test/` - Unit tests
+* `src/integrationTest/` - Integration tests (Testcontainers; `./gradlew integrationTest`)
 * `liquibase/` - Contains config and commands to apply database migrations via liquibase
 
 ---
@@ -24,7 +25,7 @@ This repo serves as the refcloud's core backend layer.
 All tools are pinned in `build.gradle`, so local runs match CI (`.github/workflows/static-analysis-core-api.yml`).
 
 * Run all static analysis: `./gradlew staticAnalysis`
-* Compile (javac `-Xlint:all -Werror`, `processing` excluded for Lombok): `./gradlew compileJava compileTestJava`
+* Compile (javac `-Xlint:all -Werror`, `processing` excluded for Lombok): `./gradlew compileJava compileTestJava compileIntegrationTestJava`
 * Check formatting (Spotless + palantir-java-format, 4-space indent, 120 columns): `./gradlew spotlessCheck`
 * Run linter (Checkstyle, non-formatting rules only): `./gradlew checkstyleMain`
 * Find bugs and security issues (SpotBugs + Find Security Bugs, medium confidence and above): `./gradlew spotbugsMain`
@@ -38,12 +39,17 @@ All tools are pinned in `build.gradle`, so local runs match CI (`.github/workflo
 
 ### Testing
 
-Tests run in CI on every pull request that changes core-api (`.github/workflows/test-core-api.yml`, required check `Test (core-api)`), and for changes to `deploy/local/compute/connections.yml`, which `ComputeConfigTest` reads. `./scripts/refcloud-test.sh core-api` runs the same from the repo root.
+Tests run in CI on every pull request that changes core-api (`.github/workflows/test-core-api.yml`, required check `Test (core-api)`), and for changes to `deploy/local/compute/connections.yml`, which `ComputeConfigTest` reads. `./scripts/refcloud-test.sh core-api` runs the same (unit and integration tests) from the repo root.
 
-* Run all tests (TestNG), then the coverage report: `./gradlew test`. Reports: `build/reports/tests/test/index.html`, and coverage in `build/reports/jacoco/test/html/index.html` (JaCoCo; reported, no threshold).
+* Run the unit tests (TestNG), then the coverage report: `./gradlew test`. Reports: `build/reports/tests/test/index.html`, and coverage in `build/reports/jacoco/test/html/index.html` (JaCoCo; reported, no threshold).
 * Run specific tests: `./gradlew test --tests '*ComputeConfigTest'`, or one method: `--tests '*ComputeConfigTest.absoluteStorageRootIsKept'`. Gradle skips tests that are up to date: add `--rerun` to run them again.
 * Tests live in `src/test/java`, fixtures in `src/test/resources` (`.gitignore` must not hide them: spec 0012 found `*.log` fixtures missing from fresh checkouts).
 * Locally the console shows every test and its output; in CI (`CI` set) only failures, with full stack traces, and skips. The HTML report keeps each test's output either way.
+* **Integration tests** (spec 0016, Task 7): `./gradlew integrationTest` (needs Docker; `./gradlew test` stays Docker-free). Reports in `build/reports/tests/integrationTest/` and `build/reports/jacoco/integrationTest/`. CI runs them after the unit tests, in the same workflow. They live in `src/integrationTest/java` (their own source set and dependencies in `build.gradle`; Checkstyle and SpotBugs skip them, like the unit tests):
+  * `testsupport/TestDatabase`: one Postgres per test JVM (Testcontainers), with the `data_connect_reader` role created first and the changelog applied by the Liquibase image with the migration image's command. Images are pinned by digest; keep the Liquibase version in sync with `liquibase/Dockerfile`.
+  * `RepositoryIntegrationTest` (a `@DataJpaTest` slice, `ddl-auto=validate`, each test's transaction rolled back) for repository queries; `ApplicationIntegrationTest` (`@SpringBootTest` + MockMvc) for anything request-shaped. WES's checks live in `WesRunService` and read the database, so the request tests use the whole application rather than `@WebMvcTest` slices (decided in Task 7).
+  * In the application tests, passports are signed by `TestJwks` (a JWKS on 127.0.0.1 that `jwk-set-uri` points at), so the real decoder and every security chain run. The compute connection is the test one (`TestConnections`, under `build/integrationTest/compute/`, set by `build.gradle` before the JVM starts); its health check, run preparation and the host process runner are mocks, so no engine, download or workflow copy ever runs, and the schedulers wait an hour. Every subclass shares one cached context: don't add mocks or properties in a subclass. Each class resets the rows (`TestRows.reset()`) in `@BeforeClass` and writes its own with SQL, as the admin CLI would.
+  * TestNG gotchas: don't use `dependsOnMethods` across a class's tests (TestNG runs dependent tests after every other class's, whose resets remove the rows); and MockMvc's `param()` adds a value rather than replacing one (Spring joins repeated values with commas), so build a request's fields from a map.
 
 ---
 
@@ -76,5 +82,5 @@ Tests run in CI on every pull request that changes core-api (`.github/workflows/
 * **Never register an `AuthenticationProvider` as a Spring bean:** Spring Security adds a lone `AuthenticationProvider` bean to the *global* `AuthenticationManager`, which every filter chain falls back to when its own provider fails, so its tokens would authenticate on every path. Construct providers inside the one `SecurityFilterChain` that needs them (as `SecurityConfig` does for run-scoped TES tokens, `rcrun_…`), wrapped in a `ProviderManager` with no parent.
 * **Validate Bean Validation Constraints:** When writing or modifying API inputs, always ensure validation annotations (e.g., `@Valid`, `@NotBlank`, `@Size`) are placed on Controller endpoints and target DTO records.
 * **Idempotency & Transaction Control:** Always explicitly declare `@Transactional(readOnly = true)` at the class level for read services, and override with a mutable `@Transactional` only on write methods.
-* **Test Isolation:** When generating tests, use `@WebMvcTest` for slice-testing controllers and `@DataJpaTest` for repositories. Avoid defaulting to a heavy, slow `@SpringBootTest` unless a full integration test is explicitly requested.
+* **Test Isolation:** When generating tests, use `@WebMvcTest` for slice-testing controllers and `@DataJpaTest` for repositories. Avoid defaulting to a heavy, slow `@SpringBootTest` unless a full integration test is explicitly requested. (The integration tests' request checks are such a case: `ApplicationIntegrationTest`, one shared context; spec 0016, Task 7.)
 * **Review Generated Dependencies:** Before adding new third-party libraries to `pom.xml` or `build.gradle`, stop and check if Spring Boot Starter dependencies already provide a managed, version-compatible solution.

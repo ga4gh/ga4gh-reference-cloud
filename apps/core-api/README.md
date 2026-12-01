@@ -14,14 +14,18 @@ To run the core API by itself, see below.
 
 ## Tests
 
-Unit tests (TestNG) run in CI on every pull request that changes core-api. Run them locally before opening a PR:
+Unit tests and integration tests (both TestNG) run in CI on every pull request that changes core-api. Run them locally before opening a PR:
 
 | Task | Command |
 |-|-|
-| All tests, then the coverage report | `./gradlew test` |
+| Unit tests, then the coverage report | `./gradlew test` |
 | One test class (add `--rerun` to repeat an up-to-date run) | `./gradlew test --tests '*ComputeConfigTest'` |
+| Integration tests (need Docker), then their coverage report | `./gradlew integrationTest` |
+| One integration test class | `./gradlew integrationTest --tests '*WesRunsIT'` |
 
-Reports: `build/reports/tests/test/index.html`, and coverage (JaCoCo; reported, with no threshold) in `build/reports/jacoco/test/html/index.html`. From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+The integration tests (`src/integrationTest`) start their own Postgres in Docker (Testcontainers), migrated with `liquibase/dbchangelog.xml` by the Liquibase image the migration image is built from. They test the repositories against the real schema, and the whole application through MockMvc: the security chains with passports signed by a local JWKS standing in for Hydra, and WES's and TES's checks. They never use the local database or `deploy/local/compute/connections.yml`: their connections file and run storage are under `build/integrationTest/`.
+
+Reports: `build/reports/tests/test/index.html` and `build/reports/tests/integrationTest/index.html`, and coverage (JaCoCo; reported, with no threshold) in `build/reports/jacoco/test/html/index.html` and `build/reports/jacoco/integrationTest/html/index.html`. From the repo root, `./scripts/refcloud-test.sh` runs every app's tests (`--unit` skips the integration tests).
 
 ## Static Analysis
 
@@ -29,7 +33,7 @@ Static analysis runs in CI on every pull request that changes `apps/core-api/`, 
 
 | Check | Command |
 |-|-|
-| Compilation (javac, all warnings as errors) | `./gradlew compileJava compileTestJava` |
+| Compilation (javac, all warnings as errors) | `./gradlew compileJava compileTestJava compileIntegrationTestJava` |
 | Formatting ([Spotless](https://github.com/diffplug/spotless) with [palantir-java-format](https://github.com/palantir/palantir-java-format)) | `./gradlew spotlessCheck` |
 | Linting ([Checkstyle](https://checkstyle.org/), `config/checkstyle/checkstyle.xml`) | `./gradlew checkstyleMain` |
 | Bugs and security rules ([SpotBugs](https://spotbugs.github.io/) with [Find Security Bugs](https://find-sec-bugs.github.io/)) | `./gradlew spotbugsMain` |
