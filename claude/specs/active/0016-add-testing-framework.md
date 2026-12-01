@@ -286,6 +286,7 @@ Agreed 2026-12-01 (the user):
 
 12. **The ECR repository** `refcloud-journey-tests`: written in the infra repo (`iac/reference-cloud/variables.tf`: the repository, its CI push policy, and the policy's attachment to the reference cloud's CI role, as for `refcloud-setup`); the user applies it, then pushes this branch's images (temporarily adding the branch to the image workflows' triggers), creates staging's Secret, deploys the branch to staging and runs `helm test`.
 13. **The Secret is a manual step on AWS, once per environment** (the user's question): locally `refcloud-setup.sh` creates it, but on staging and production neither the run script nor the setup Jobs can (a real mailbox, and a chosen password). Made prominent in the helm README (Secrets, Journey tests, Journey tests on AWS), the suite's README, `deploy/helm/CLAUDE.md`, and spec 0010's production Secrets step. **Also:** the Secret's keys are `optional` in the test Pod, so a missing Secret fails the run at once, naming the Secret and the docs, instead of the Pod never starting and `helm test` waiting out its timeout.
+14. **Staging: passed 2026-12-01** (the user ran every step; I only wrote the commands). The user applied the ECR Terraform, pushed this branch's images (all eight, with the branch temporarily in the image workflows' triggers; the journey image reached the new repository), created staging's Secret with the team's test mailbox, upgraded staging to `v0.1.0-100-g8b2c95f` (`--set image.tag`, from the values repo's command), and ran `helm test --logs`: the journey passed in 19.5 s (the Pod's first run included pulling the image), through staging's public URL. Afterwards: only the finished Pod was left (the ServiceAccount, Role and RoleBinding gone), and `user delete --if-exists` found no test user (the journey's own check covered the denied account too). Still to do before the PR: remove the branch from the image workflows' triggers.
 
 ### Task 6: The full battery
 
@@ -293,6 +294,23 @@ Agreed 2026-12-01 (the user):
 * Cleanup that runs even when a step fails, and a check that nothing is left.
 * Run in local helm mode and against staging.
 
+**Decisions (Task 6):**
+
+Agreed 2026-12-01 (the user):
+1. **The second researcher is denied 1000 Genomes but approved for the compute platform** (in the compute journey), so "can't see the other's runs" checks ownership, not a missing visa.
+2. **Independent journeys, one file each,** run one after another, each with its own users and cleanup: the data access journey (grown from Task 4) and a compute journey. A compute failure doesn't hide data-access results.
+3. **The defaults:** the compute platform is the first on Browse Compute Platforms that's healthy and allowlists `drs-checksum` (skipped, with the reason, if none: decision 10); one run submitted through WES and followed on its page to Complete, its report downloaded from the page with its MD5 checked against DRS's; a second run cancelled from its page; both listed on View Workflow Runs; requests without a passport refused.
+
+Built 2026-12-01:
+
+4. **`journeys/data-access.spec.ts`** (12 steps): both register and request 1000 Genomes; DRS 403 for both before the admin decides; approve one, deny the other; Browse Datasets shows Approved and Denied; DRS 200 and 403; Data Connect (the approved one sees and reads the dataset's table; the denied one doesn't see it, and reading it is 404); open data without a passport (refget's conformance sequences found through Data Connect, then refget's metadata and a slice); the service registry lists DRS, refget and Data Connect, and every service-info answers with its type; without a passport DRS is 401 and Data Connect's table 404; log out and in, still Approved; revoked: DRS 403 with the same passport, and Revoked in the UI.
+5. **`journeys/compute.spec.ts`** (13 steps): both register; the platform (locally Nextflow Demo (Kubernetes)) and its healthy WES service-info; requests (1000 Genomes and the platform; the platform); approvals; drs-checksum on the deployment's own DRS object through WES; followed on its page to Complete (21 s locally); the report from the page, its MD5 equal to DRS's; a second run cancelled from its page (Cancelled); both on View Workflow Runs; the other researcher's run list empty, the run 404, DRS 403; WES 401 without a passport.
+6. **`src/journey.ts`:** the two researchers, the second one's browser context, and `cleanUpTestUsers`, which cancels the journey's unfinished runs and waits for them to end before deleting the users (user delete refuses a user with one). Checked by failing the compute journey right after submitting (the run still queued): the run was cancelled and the users deleted.
+7. **Found while running (the API's answers, now asserted and documented in the suite's `CLAUDE.md`):**
+   * a Data Connect table the caller can't read is 404, not 403, with or without a passport: deliberate, so restricted tables can't be discovered (`DataConnectTableService`);
+   * Data Connect gives a bigint (refget's `length`) as a string, by its data model's type mapping;
+   * the 1000 Genomes objects' DRS checksum is S3's ETag (the MD5 of a single-part upload), not an `md5` entry: the compute demo compares the first checksum the same way. `drsMd5` takes an `md5`, or else a single-part ETag, and fails clearly otherwise.
+8. **Runs: passed locally,** from the host (each journey, then both together in about a minute) and inside the cluster with `helm test` (both in 53 s, after rebuilding the journey image in minikube under the release's tag: the redeploy had built it before the fixes above). No test users were left after any run, failed ones included.
 ### Task 7: Integration tests
 
 * **core-api (Testcontainers):** Postgres with the Liquibase changelog applied, and:

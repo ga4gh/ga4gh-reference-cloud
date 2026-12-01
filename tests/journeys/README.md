@@ -2,7 +2,14 @@
 
 Journey tests drive a live refcloud the way researchers and an admin do: a browser for the researcher ([Playwright](https://playwright.dev)), the GA4GH APIs called directly with the researcher's passport, and the admin CLI for the admin's steps. They run against any helm deployment (local helm mode, staging, production), during deployments, not in CI ([spec 0016](../../claude/specs/active/0016-add-testing-framework.md)).
 
-**What a run does to the deployment:** it registers its test researchers at the start, and deletes them at the end with `refcloud user delete`, even when a step fails (and before it starts, in case an earlier run was interrupted). Their runs' files go with core-api's next sweep. Nothing else is changed.
+**The journeys** (`journeys/`, run one after another, each with its own test users):
+
+| Journey | What it checks |
+|-|-|
+| Data access (`data-access.spec.ts`) | Two researchers request 1000 Genomes; the admin approves one and denies the other. DRS and Data Connect grant or refuse each, with the same passport throughout. Open data (refget's conformance sequences, found through Data Connect) needs no passport; the service registry lists the services, and each answers its service-info. Gated data refuses requests without a passport. The approved researcher logs out and in, then loses access when the admin revokes it |
+| Compute (`compute.spec.ts`) | On the first healthy platform that allowlists `drs-checksum`: a researcher with access to 1000 Genomes and the platform submits the workflow through WES, follows it on its run page to Complete, and downloads its report, whose MD5 must match DRS's. A second run is cancelled from its page; both appear on View Workflow Runs. Another researcher, with access to the platform only, sees neither run and can't read the object. WES refuses requests without a passport. Skipped, saying why, when no platform qualifies |
+
+**What a run does to the deployment:** each journey registers its test researchers at the start, and deletes them at the end with `refcloud user delete`, even when a step fails (and before it starts, in case an earlier run was interrupted). A compute journey's runs are cancelled and awaited first, since a user with an unfinished run can't be deleted, and their files go with core-api's next sweep. On AWS, the compute journey costs one short run (the demo takes about 90 s) and one cancelled run. Nothing else is changed. A whole run takes about a minute locally.
 
 **What it never does:** it uses only the deployment's public URL, like any researcher (never in-cluster addresses), and its output only ever shows its own test users: the admin CLI's output is filtered to them before anything is kept.
 

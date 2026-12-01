@@ -81,3 +81,86 @@ export function subject(token: string): string {
   }
   return payload.sub;
 }
+
+// ---- compute
+
+export type Platform = { id: string; name: string };
+
+// the first platform on Browse Compute Platforms that's healthy and allowlists the workflow, or null. its ID is read
+// from its WES URL (https://<host>/ga4gh/wes/<id>/v1)
+export async function usablePlatform(page: Page, workflowUrl: string): Promise<Platform | null> {
+  await page.goto("/compute-platforms");
+  // the page lists the enabled platforms once loaded, or says there are none
+  await expect(page.locator(".card").first().or(page.getByText("No compute platforms are available yet."))).toBeVisible(
+    {
+      timeout: 30_000,
+    },
+  );
+  for (const card of await page.locator(".card").all()) {
+    const healthy = await card.getByText("healthy", { exact: true }).isVisible();
+    const offers = (await card.locator("code").allInnerTexts()).some((text) => text.trim() === workflowUrl);
+    if (!healthy || !offers) {
+      continue;
+    }
+    const wesUrl = (await card.locator("code").allInnerTexts()).find((text) => /\/ga4gh\/wes\/[^/]+\/v1$/.test(text));
+    const id = wesUrl?.match(/\/ga4gh\/wes\/([^/]+)\/v1$/)?.[1];
+    const name = (await card.locator(".card-title").innerText()).trim();
+    if (id) {
+      return { id: decodeURIComponent(id), name };
+    }
+  }
+  return null;
+}
+
+export async function requestPlatformAccess(page: Page, platform: Platform): Promise<void> {
+  await page.goto("/compute-platforms");
+  const card = page.locator(".card", { has: page.getByRole("heading", { name: platform.name, exact: true }) });
+  await card.getByRole("button", { name: "Request Access" }).click();
+  await expect(card.getByText("Requested", { exact: true })).toBeVisible({ timeout: 30_000 });
+}
+
+// a run's page, and its state as the page labels it (e.g. Complete, Cancelled)
+export async function openRun(page: Page, platformId: string, runId: string): Promise<void> {
+  await page.goto(`/workflow-runs/${encodeURIComponent(platformId)}/${encodeURIComponent(runId)}`);
+  await expect(page.getByRole("heading", { name: "Workflow Run" })).toBeVisible({ timeout: 30_000 });
+}
+
+function runState(page: Page): Locator {
+  return page.locator("section").first().locator(".ga4gh-status");
+}
+
+// waits, on the run's page (which refreshes itself while the run is active), until it shows one of the states
+export async function waitForRunState(page: Page, states: string[], timeoutMs: number): Promise<string> {
+  const pattern = new RegExp(`^(${states.join("|")})$`);
+  await expect(runState(page)).toHaveText(pattern, { timeout: timeoutMs });
+  return (await runState(page).innerText()).trim();
+}
+
+// downloads one of the run's outputs from its page, as the researcher would; returns its contents
+export async function downloadOutput(page: Page, fileName: string): Promise<string> {
+  const row = page.getByRole("row").filter({ hasText: fileName });
+  const download = page.waitForEvent("download");
+  await row.getByRole("link", { name: "Download" }).click();
+  const file = await (await download).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of file) {
+    chunks.push(Buffer.from(chunk as Uint8Array));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+// cancels the run from its page, confirming in the dialog
+export async function cancelRunFromPage(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Cancel run" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cancel run" }).click();
+}
+
+// the run IDs listed on View Workflow Runs (each run's link carries its full ID as its title)
+export async function listedRuns(page: Page): Promise<string[]> {
+  await page.goto("/workflow-runs");
+  await expect(page.getByRole("table").or(page.getByText(/haven't submitted any workflow runs/))).toBeVisible({
+    timeout: 30_000,
+  });
+  return page.locator("table a[title]").evaluateAll((links) => links.map((link) => link.getAttribute("title") ?? ""));
+}

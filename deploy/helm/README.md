@@ -150,7 +150,7 @@ kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
 
 ### Journey tests
 
-`helm test` runs the journey tests ([`tests/journeys/`](../../tests/journeys/README.md)) in a Pod: they register test researchers through the researcher UI, have the admin approve them with the admin CLI, call the GA4GH APIs with their passport, and delete them at the end, even after a failure. They reach the refcloud through its public URL, like any researcher.
+`helm test` runs the journey tests ([`tests/journeys/`](../../tests/journeys/README.md)) in a Pod: they register test researchers through the researcher UI, have the admin approve, deny and revoke their requests with the admin CLI, call the GA4GH APIs with their passport, run and cancel a compute workflow (on the first healthy platform with `drs-checksum`), and delete the researchers at the end, even after a failure. They reach the refcloud through its public URL, like any researcher. A run takes about a minute locally.
 
 ```sh
 helm --kube-context minikube test refcloud --logs
