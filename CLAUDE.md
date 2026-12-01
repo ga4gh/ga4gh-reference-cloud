@@ -47,6 +47,7 @@ Configuration code for deploying the refcloud is stored in the `deploy/` directo
 * `.github` - GitHub Actions workflows (conventions, including SHA-pinned actions, in `.github/workflows/README.md`) and Dependabot config
 * `assets/` - web/art assets used by the refcloud
 * `claude/` - contains historical and active specs that claude can reference to develop new features and fix bugs
+* `tests/journeys/` - journey tests (spec 0016): a Playwright suite that drives a live refcloud as researchers and an admin, against any helm deployment, during deployments (not in CI). Its test users are created and deleted by each run; see its `README.md` and `CLAUDE.md`
 * `compute/` - compute (WES/TES): bundled demo workflows in `compute/workflows/` (tracked), the Nextflow image that Kubernetes compute runs in `compute/images/nextflow/` (built with the lockstep tag, like the apps), and native-mode run storage in `compute/nextflow-funnel-docker/` (git-ignored by `compute/.gitignore`, cleared by `--reset`)
 * `docs/` - high-level planning and milestone documentation
 

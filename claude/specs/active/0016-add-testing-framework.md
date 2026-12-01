@@ -79,9 +79,9 @@ Agreed 2026-12-01 (the user):
   1. **Before:** delete leftovers from an interrupted run (admin, by email).
   2. **Register** the test researchers through the UI, and log in and out.
   3. **Request access** to 1000 Genomes and to the compute platform; **the admin** approves one researcher and denies the other; the UI shows each status.
-  4. **The passport** (from `/passport`) carries the approved visas; **API:** DRS (a 1000 Genomes object: 200 for the approved researcher, 403 for the denied one), Data Connect (the dataset's tables), refget (the open conformance set), the service registry and service-info.
+  4. **The passport** (from `/passport`; its subject is the researcher's ID, and core-api checks their access requests on every call, Task 4 decision 4); **API:** DRS (a 1000 Genomes object: 200 for the approved researcher, 403 for the denied one), Data Connect (the dataset's tables), refget (the open conformance set), the service registry and service-info.
   5. **Compute:** submit `drs-checksum` through WES (API), follow it on its run page to completion, download `checksum-report.json`; submit a second run and cancel it from its page. The other researcher can't see either run (API: 403 or 404).
-  6. **Revoke** (admin) the approved researcher's dataset visa: a new passport no longer carries it, and DRS answers 403.
+  6. **Revoke** (admin) the approved researcher's dataset visa: DRS answers 403, with the same passport.
   7. **Unauthenticated** requests are refused (API: 401).
   8. **After:** delete the test users (admin), and check they're gone (Kratos, and the refcloud's rows), even when a step failed.
 * **Admin steps** run `kubectl exec deploy/refcloud-admin-cli -- refcloud …` with the test pod's ServiceAccount.
@@ -111,7 +111,7 @@ Agreed 2026-12-01 (the user, on the questions below):
 
 ## Questions (to settle before the tasks that need them)
 
-1. **The test accounts' email address** (Task 3 onward): the example was `refcloud-test-researcher@gmail.com`. Does the team own that mailbox? If not, a domain the team controls, or one reserved for examples (`example.org`), is safer: once Kratos sends email (spec 0015, Future Directions), verification and recovery messages go to that address, and whoever owns the mailbox could reset the test account during a run. Recommended: a mailbox the team owns.
+1. **The test accounts' email address** (Task 3 onward): the first example was a Gmail address. Does the team own that mailbox? If not, a domain the team controls, or one reserved for examples (`example.org`), is safer: once Kratos sends email (spec 0015, Future Directions), verification and recovery messages go to that address, and whoever owns the mailbox could reset the test account during a run. Recommended: a mailbox the team owns.
 2. ~~How many test accounts~~: settled, plus-addressing (decision 15).
 3. ~~Where the credentials come from~~: settled (decision 8).
 4. ~~Cluster access from outside the cluster~~: settled, `helm test` only (decision 13).
@@ -229,7 +229,30 @@ Built 2026-12-01:
 * `tests/journeys/`: Playwright Test (TypeScript), with lint, formatting, type checks, dependency audit and Semgrep like the UI's.
 * **Configuration:** the target's base URL, the test credentials, the release namespace for `kubectl exec`, and whether to trust a local certificate authority.
 * **Helpers:** the admin CLI runner, with output filtered to the test users; the passport from `/passport`; API clients for the GA4GH services.
-* **The first journey:** before (leftovers), register, request 1000 Genomes, approve, the passport's visa, DRS 200, after (delete). Run from the host against local helm mode (decision 13).
+* **The first journey:** before (leftovers), register, request 1000 Genomes, approve, DRS 200 with the passport, after (delete). Run from the host against local helm mode (decision 13).
+
+**Decisions (Task 4):**
+
+Agreed 2026-12-01 (the user):
+1. **The test mailbox exists:** a Gmail account the team owns. The denied account is its plus-address (`<mailbox>+denied@…`, decision 15).
+2. **The address isn't committed,** here or anywhere in the repository: it's public, and the mailbox is real. The suite reads the email and password from the environment (from the Secret in `helm test`). Local setup's default Secret (decision 8) uses a made-up `example.org` address, since no email is sent locally; the real address is only in the Secrets the user creates for staging and production.
+3. **The user starts local helm mode** (`./scripts/refcloud-run-helm.sh`, whose tunnel needs their password) when the suite is ready to run.
+
+Found 2026-12-01 (reading the researcher UI and core-api):
+
+4. **Visas aren't in the passport:** Hydra's consent (`app/api/oauth/consent`) adds no visa claims, and core-api checks access against its database by the token's subject on every request (`GA4GHPassportTokenEvaluator`). So an approval or revocation takes effect on the next request, with the same passport. The battery (Proposed design) is corrected: it checks access, not the token's claims.
+
+Built 2026-12-01:
+
+5. **`tests/journeys/`:** Playwright Test 1.65.1 (TypeScript 6.0.2 for `tsc` and `typescript-eslint`, which needs `<6.1`), ESLint 10 with `eslint-plugin-playwright`, Prettier. Every tool at least two weeks old (picked by publish date: `npm view --before` ignores the cutoff), installed with `--before`; `cross-spawn` updated to 7.1.2 as in Task 1. The image (Task 5) will use Playwright's `v1.65.1` base.
+   * `src/config.ts`: the environment only (`REFCLOUD_JOURNEY_BASE_URL`, `_EMAIL`, `_PASSWORD` required; `_NAMESPACE`, `_KUBE_CONTEXT`, `_IGNORE_TLS_ERRORS` optional). https only; ignoring TLS errors is refused unless the host is `*.localhost`; the namespace defaults to the pod's own inside the cluster.
+   * `src/admin.ts`: `kubectl exec deploy/refcloud-admin-cli -- refcloud ...` with no shell, its output filtered to the suite's users (`onlyTestUsers`) before it's returned or put in an error; `deleteTestUser` (`user delete --email --if-exists -y`) and `setVisaRequest`.
+   * `src/researcher.ts`: register (one screen), log in and out, a dataset's card, request access, expect a status, the passport from View Passport Token, its subject. `src/ga4gh.ts`: DRS, and the 1000 Genomes constants (its visa, the demo's DRS object).
+   * `journeys/data-access.spec.ts`: leftovers deleted, register, request 1000 Genomes, DRS 403 with the passport, the admin approves, Approved on the card, DRS 200 with the same passport; `afterAll` deletes both test users and checks a second delete finds nothing.
+   * `static-analysis-journey-tests.yml` (format, lint, types, audit, Semgrep; weekly too), the suite's `README.md` and `CLAUDE.md`, and the root `CLAUDE.md`.
+6. **Found: Semgrep skipped the whole suite.** Its default ignore list skips every path under `tests/`, matched from the repository root, so a `.semgrepignore` in the suite doesn't help and scanning its directories scans nothing. The `semgrep` script names the suite's files instead (`find src journeys -name '*.ts'`, and the two config files): 7 files, no findings.
+7. **Run against local helm mode** (the user's deployment, from the host, a made-up `example.org` account and a random password): passed (all seven steps, about 8 s). Leftovers and the users after the run were checked independently (`user delete --if-exists`: nothing to delete). With the last step broken on purpose, the run failed, and the users were still deleted.
+8. **Found: a failure's trace held the test password,** in three files (the typed value, Kratos's registration request body, and the test's log), and the passport too. Playwright can't redact traces. So traces are kept only for a `*.localhost` deployment (`config.local`), whose password is a throwaway; staging and production keep only screenshots (password fields show as dots). See Future Directions.
 
 ### Task 5: The journey image, `helm test`, and staging
 
@@ -263,5 +286,6 @@ Built 2026-12-01:
 ## Future Directions
 
 * **Tests for the scripts and the setup image** (e.g. with bats), beyond shellcheck.
+* **Traces on staging and production** (Task 4, decision 8): Playwright traces record the test password and the passport, so they're kept only locally. Redacting them after a run (rewriting the trace's files without the password and tokens) would let staging and production keep them too, if their screenshots aren't enough to debug failures.
 * **Journeys in CI,** on an ephemeral minikube on a runner (30–45 minutes): nightly, or before merging into `main`.
 * **Journeys from outside the cluster** (decision 13): `docker run` from another network, to test networking or a WAF on the way in. On EKS, `kubectl` in the container needs the operator's AWS session (the AWS CLI in the image, the kubeconfig and `~/.aws` mounted read-only).
