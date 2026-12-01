@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "audit:deps": "npm audit --audit-level=high",
     "semgrep": "uvx semgrep@1.184.0 scan --metrics=off --error --config p/nodejs --config p/typescript --config p/react --config p/nextjs"
   },
@@ -39,6 +41,7 @@
     "@types/react-dom": "^19.2.4",
     "@types/styled-components": "^5.1.36",
     "@typescript/native": "npm:typescript@7.0.2",
+    "@vitest/coverage-v8": "5.1.0",
     "autoprefixer": "^10.5.0",
     "daisyui": "^5.7.19",
     "eslint": "9.39.4",
@@ -47,6 +50,7 @@
     "postcss": "^8.5.15",
     "prettier": "3.9.10",
     "tailwindcss": "^4.3.3",
-    "typescript": "npm:@typescript/typescript6@6.0.2"
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vitest": "5.1.0"
   }
 }

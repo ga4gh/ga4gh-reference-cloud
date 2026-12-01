@@ -37,8 +37,11 @@ All tools are pinned (`package-lock.json`, and the semgrep version in `package.j
 
 ### Testing
 
-* TBD: Run all tests
-* TBD: Run specific test file
+Tests run in CI on every pull request that changes the UI (`.github/workflows/test-researcher-ui.yml`, required check `Test (researcher-ui)`), followed by the production build (`next build`). `./scripts/refcloud-test.sh researcher-ui` runs the same from the repo root.
+
+* Run all tests (Vitest): `npm test`. With coverage (reported, no threshold): `npm run test:coverage` (report in `coverage/`).
+* Run specific tests: `npx vitest run utils/passportVisa.test.ts`, or by name: `npx vitest run -t assertionStatus`. Watch mode: `npx vitest`.
+* Tests sit next to the code they test, as `*.test.ts(x)`. Config: `vitest.config.mts` (the `@/` import alias, Node environment). ESLint ignores the generated `coverage/`.
 
 ## Things to Note:
 

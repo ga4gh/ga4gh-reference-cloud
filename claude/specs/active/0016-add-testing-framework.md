@@ -1,0 +1,210 @@
+# Feature Spec: A testing framework: unit, integration and journey tests
+
+**Branch:** `ja-iss-47-testing-framework`
+
+**Linked GitHub Issue:** [Issue 47](https://github.com/ga4gh/ga4gh-reference-cloud/issues/47)
+
+## Objective
+
+Test the refcloud at three layers, designed once for every app (item 5 of the [milestones](../../../docs/milestones/2026-12-18-Compute-Milestones.md), widened to the whole of issue 47):
+
+1. **Unit tests**, for every app, on every pull request;
+2. **integration tests**, against real dependencies (Postgres with the Liquibase schema, Kratos) started by the tests themselves, on every pull request;
+3. **journey tests**: a suite, shipped as its own Docker image, that drives a live refcloud the way researchers and an admin do (a browser for the researcher, the APIs for the backend services, the admin CLI for the admin), creating its test users at the start and deleting them at the end. It runs inside the cluster of any helm deployment, with `helm test`: local helm mode, staging, production. The user runs it during deployments, not in CI.
+
+**Done when:**
+
+* every app's unit and integration tests run on every pull request that touches it, in `test-<app>.yml` workflows with required `Test (<app>)` jobs, and the docs site and researcher UI builds run there too;
+* the admin CLI and the researcher UI have test runners and a first set of tests on their riskiest logic; core-api has the Spring slice and repository tests deferred in [spec 0008](../archive/0008-add-compute-wes-tes.md) (Future Directions);
+* the journey image runs the full battery (below) with `helm test` in local helm mode and on staging, and leaves no test users behind;
+* each app's `CLAUDE.md` and `README.md` say how to run its tests (filling the "TBD" testing sections), and spec 0010 runs the journeys during the production rollout.
+
+**Out of scope:**
+
+* **Journey tests in CI** (decided 2026-12-01, the user): they run during deployments.
+* **Running the journeys from outside the cluster** (decided 2026-12-01, the user), e.g. to test networking or a WAF from another network: `helm test` only for now. See Future Directions.
+* **Native mode** for the journeys: they need a helm deployment.
+* Tests for the bash scripts (`scripts/`) and the setup image (`deploy/helm/setup/`), beyond today's shellcheck. See Future Directions.
+
+## Context
+
+**Found 2026-12-01** (reading the repo, and running core-api's tests):
+
+* **What runs today:**
+
+  | App | Tests | In CI on pull requests |
+  |-|-|-|
+  | core-api | 330 TestNG unit tests (28 classes); all pass, ~13 s locally (`HostProcessRunnerTest` 4 s) | compiled only (`static-analysis-core-api.yml`: `compileTestJava`) |
+  | admin-cli | none, no runner (`pyproject.toml`) | — |
+  | researcher-ui | none, no runner (Next.js 16, React 19) | — |
+  | docs | none | — |
+
+* **Builds that only run after merging:** the docs site's build (which fails on a broken link) and the researcher UI's `next build` run only when `develop` builds the images, not on pull requests.
+* **Ad hoc checks so far,** none kept in the repo: throwaway Postgres (`postgres:18-alpine` with the full changelog, which needs the `data_connect_reader` role first) and Kratos (`DSN=memory`) containers; a scratch TestNG class booting core-api with a local JWKS standing in for Hydra; stand-in stacks with headless Chrome for the UI; the compute demo script; the user's manual checklists.
+* **A user's data:**
+  * Kratos: the identity (the user ID is its ID; the passport's `sub`);
+  * refcloud: `passport_user` (its access requests in `passport_user_visa_assertion` are deleted with it, `ON DELETE CASCADE`), `compute_run` and `compute_task` (a `user_id` column, no foreign key; a run's tasks are deleted with it), `data_connect_search` (`user_id`, nullable);
+  * run files in run storage (a few KB per demo run), and Funnel's own task records;
+  * Hydra: login and consent sessions for the subject, which expire.
+
+  Nothing deletes a user today.
+* **The admin CLI** reaches the database and, since spec 0015, Kratos's admin API (read only today, `KratosAdmin`); the chart's policy admits it on Kratos's admin port. Admins run it with `kubectl exec deploy/refcloud-admin-cli -- refcloud …` (helm) or `uv run refcloud …` (native).
+* **The researcher UI's pages** a journey goes through: `/registration`, `/login`, `/datasets`, `/compute-platforms`, `/passport` (the passport token), `/data-connect`, `/workflow-runs` and a run's page. The passport comes from a hidden OAuth flow to Hydra on every page load.
+* **The chart has no test hooks.** Its `setup-predeploy` Job has a precedent for short-lived permissions: its ServiceAccount, Role and RoleBinding are hooks, deleted once the migrations have run.
+* **Images:** core-api and the admin CLI build from the repo root (`/.dockerignore` is an allowlist); the others from their own directories. Every image builds on every push to `develop` with the lockstep tag (`push-docker-image-<app>.yml`), and helm mode builds each into minikube (`REFCLOUD_IMAGES` in `scripts/lib/common.sh`). A new image needs its ECR repository (the infra repo's Terraform).
+* **Workflow conventions** (`.github/workflows/README.md`): SHA-pinned actions, no persisted checkout credentials, minimal permissions, a `detect-changes` job and a required job that's skipped (counted as passing) when nothing it checks changed.
+
+## Decisions so far
+
+Agreed 2026-12-01 (the user):
+
+1. **All three layers in this spec,** even if it takes past the December go/no-go. The tasks are ordered so what helps the rollout lands first: unit tests in CI, then the journey image and its first journeys (minikube and staging), then the integration tests, then the rest of the battery.
+2. **Journeys use Playwright Test, in TypeScript:** a browser for what researchers do in the UI, and API requests for the backend services (DRS, Data Connect, refget, WES, TES, service-info).
+3. **The journey suite is its own Docker image,** run inside the cluster with `helm test`. It's built and pushed by CI like the other images, but the journeys don't run in CI: the user runs them during deployments. (First proposed as runnable from outside the cluster too; narrowed to `helm test` the same day, decision 13.)
+4. **One profile, the full battery, everywhere, production included.** No standing test accounts: the suite creates its test users at the start (their email and password are known ahead of time and passed in) and deletes them at the end. Admin steps (approving, denying, revoking, deleting users) use cluster access for the run. Compute runs are the bundled `drs-checksum` workflow, which takes about 90 s.
+5. **Test output never shows real users' data:** reports, traces, screenshots and logs only show the suite's own users. Admin output (e.g. `visa list-requests`) is filtered to them before anything is kept.
+6. **Integration tests start their own dependencies with Testcontainers,** so they run the same way locally and in CI (Docker is the only requirement).
+7. **CI layout:** new `test-<app>.yml` workflows, following the static-analysis pattern, with required `Test (<app>)` jobs.
+
+## Proposed design (settled in the tasks)
+
+* **Layout:** unit and integration tests live in each app (`apps/core-api/src/test`, `apps/admin-cli/tests`, `apps/researcher-ui` next to its code or in `__tests__`). The journey suite is a top-level `tests/journeys/` (the monorepo's planned cross-layer `tests/`), with its own `package.json`, Dockerfile and README.
+* **Runners:**
+  * core-api: TestNG; `./gradlew test` for unit tests, a separate `integrationTest` task (or TestNG group) for the Testcontainers tests;
+  * admin-cli: pytest, with integration tests marked and run separately;
+  * researcher-ui: Vitest with React Testing Library;
+  * docs: its build (broken links fail it);
+  * journeys: Playwright Test.
+* **The journey battery** (each step in the browser unless it says API or admin):
+  1. **Before:** delete leftovers from an interrupted run (admin, by email).
+  2. **Register** the test researchers through the UI, and log in and out.
+  3. **Request access** to 1000 Genomes and to the compute platform; **the admin** approves one researcher and denies the other; the UI shows each status.
+  4. **The passport** (from `/passport`) carries the approved visas; **API:** DRS (a 1000 Genomes object: 200 for the approved researcher, 403 for the denied one), Data Connect (the dataset's tables), refget (the open conformance set), the service registry and service-info.
+  5. **Compute:** submit `drs-checksum` through WES (API), follow it on its run page to completion, download `checksum-report.json`; submit a second run and cancel it from its page. The other researcher can't see either run (API: 403 or 404).
+  6. **Revoke** (admin) the approved researcher's dataset visa: a new passport no longer carries it, and DRS answers 403.
+  7. **Unauthenticated** requests are refused (API: 401).
+  8. **After:** delete the test users (admin), and check they're gone (Kratos, and the refcloud's rows), even when a step failed.
+* **Admin steps** run `kubectl exec deploy/refcloud-admin-cli -- refcloud …` with the test pod's ServiceAccount.
+* **Running it:** `helm test <release>`: a test hook in the chart runs the image as a Pod, with the credentials from a Secret and a ServiceAccount allowed to exec into pods in the release namespace, existing only while the test runs. It reaches the refcloud through its public URL (on AWS, out through the cluster's outbound gateway and back in through the load balancer; in minikube, through the ingress, with the local certificate authority trusted). While building the suite: `npx playwright test` from `tests/journeys/` against local helm mode.
+* **Reports:** a readable summary in the Pod's log (`helm test --logs`), with which step failed and why. The exit code says whether the battery passed. Traces and screenshots of failures are settled in Task 5 (the Pod's files go when it ends).
+
+Agreed 2026-12-01 (the user, on the questions below):
+
+8. **Credentials for `helm test`** (Question 3): a Secret the operator creates, never in values; local setup creates a local-only default, so `helm test` works out of the box in minikube.
+9. **Deleting a user** (Question 6): `user delete` refuses while the user has active runs (the journey waits for its runs to end), then deletes the user and **as much lingering data as possible**.
+10. **A deployment without compute** (Question 7): the compute steps are reported as skipped, with the reason.
+11. **Coverage** (Question 8): reported, with no threshold that fails CI for now.
+12. **The test mailbox** (Question 1): the user is creating it, and will say its address.
+13. **`helm test` only** (Question 4): no `docker run` from outside the cluster, so no AWS CLI or mounted kubeconfig in the image. Admin steps always run as `kubectl exec deploy/refcloud-admin-cli -- refcloud …` with the test pod's own ServiceAccount. While building the suite, it can also run from the host against local helm mode (the host's `kubectl`, minikube context): the same code path, not a supported way to run it.
+14. **The test pod may exec into any pod in the release namespace, only while the test runs** (Question 5, option A): its ServiceAccount, Role and RoleBinding are test hooks, created just before and deleted right after, like `setup-predeploy`'s. Only someone who can already run `helm` against the cluster can start it. (Option B, a StatefulSet with a fixed pod name, was declined: it would rename every documented `kubectl exec deploy/refcloud-admin-cli`.)
+15. **The second test account** (Question 2): derived by plus-addressing (`…+denied@…`); the user only creates the mailbox, and the suite creates and deletes both refcloud accounts. The password passed in is the refcloud accounts', not the mailbox's.
+16. **What deleting a user removes** (Question 6), agreed:
+
+    | Data | Deleted | How |
+    |-|-|-|
+    | the Kratos identity | yes | admin CLI, Kratos's admin API (already allowed) |
+    | refcloud rows: access requests, runs, tasks, saved searches | yes | admin CLI, in the database |
+    | Hydra's login and consent sessions | yes | admin CLI, Hydra's admin API (a new network-policy rule admitting the admin CLI on Hydra's admin port) |
+    | run files in run storage | yes | core-api deletes the files of runs whose rows are gone, in a periodic sweep (it already has storage access, so no new AWS permissions) |
+    | Funnel's records of the runs' tasks | no | Funnel's API has no delete; they stay in its database |
+17. **The journeys only use the deployment's public URL** (confirmed 2026-12-01, the user): every browser page and API request goes to `ga4gh.referenceCloud.baseURL`, the address researchers use, never to in-cluster Service addresses (e.g. `http://refcloud-api:8080`), even though some are reachable from the test pod. On AWS that means out through the cluster's outbound gateway, public DNS, and back in through the load balancer and the ingress (TLS, routing, and any WAF rules on the way). In minikube, which has no public DNS, the test pod maps the hostname to the ingress controller, so requests still cross the ingress. The only internal path is the admin steps' `kubectl exec`, as an admin's own commands are. This is a rule of the suite, not something the cluster enforces: on AWS the network policies admit the VPC's range (for the load balancer), which includes the test pod's address.
+
+## Questions (to settle before the tasks that need them)
+
+1. **The test accounts' email address** (Task 3 onward): the example was `refcloud-test-researcher@gmail.com`. Does the team own that mailbox? If not, a domain the team controls, or one reserved for examples (`example.org`), is safer: once Kratos sends email (spec 0015, Future Directions), verification and recovery messages go to that address, and whoever owns the mailbox could reset the test account during a run. Recommended: a mailbox the team owns.
+2. ~~How many test accounts~~: settled, plus-addressing (decision 15).
+3. ~~Where the credentials come from~~: settled (decision 8).
+4. ~~Cluster access from outside the cluster~~: settled, `helm test` only (decision 13).
+5. ~~The in-cluster permissions~~: settled, exec into any pod in the release namespace while the test runs (decision 14).
+6. ~~What deleting a user removes~~: settled (decisions 9 and 16).
+7. ~~A deployment without compute~~: settled (decision 10).
+8. ~~Coverage~~: settled (decision 11).
+
+## Engineering Tasks
+
+### Task 1: Unit tests in CI, and builds on pull requests
+
+* **Workflows:** `test-core-api.yml`, `test-admin-cli.yml`, `test-researcher-ui.yml`, `test-docs.yml`, each with a `detect-changes` job and a required `Test (<app>)` job, following `.github/workflows/README.md`.
+  * core-api: `./gradlew test`, with the test report uploaded;
+  * researcher-ui and docs: their production builds (`next build`, the Docusaurus build), plus the UI's unit tests once Task 2 adds them;
+  * admin-cli: its tests once Task 2 adds them.
+* **The required checks** are a repository setting: the user adds the `Test (<app>)` jobs to branch protection.
+
+**Decisions (Task 1):**
+
+Agreed 2026-12-01 (the user):
+1. **The test runners come in Task 1,** each with a small smoke test: pytest for the admin CLI, Vitest for the researcher UI. All four required checks are real from the first pull request; Task 2 adds the real tests.
+2. **`./scripts/refcloud-test.sh`** runs every app's unit tests, or one app's (`./scripts/refcloud-test.sh core-api`), with each app's own toolchain (as native mode needs). Task 7 adds the integration tests (Docker).
+3. **The defaults:**
+   * triggers: pull requests and manual runs, no weekly schedule;
+   * path filters: each app's directory and its workflow file; core-api's also `deploy/local/compute/connections.yml` (`ComputeConfigTest` reads it);
+   * core-api: `./gradlew test`, its HTML report uploaded; CI's console shows the results only (the tests' own output stays in the report);
+   * coverage (reported, no threshold): JaCoCo, pytest-cov, Vitest's; an HTML artifact each, and the total in the run's summary;
+   * builds: `next build` (the UI reads its settings at runtime) and the docs' `npm run build` (fails on broken links);
+   * branch protection: the user adds the `Test (<app>)` checks once the pull request's first run has reported them.
+
+Built 2026-12-01:
+
+4. **The workflows:** `test-core-api.yml`, `test-admin-cli.yml`, `test-researcher-ui.yml`, `test-docs.yml`, on pull requests and manual runs, with required jobs `Test (core-api)`, `Test (admin-cli)`, `Test (researcher-ui)` and `Test (docs)`. `.github/scripts/test-summary.py` (standard library) writes each run's test counts (JUnit XML) and line and branch coverage (JaCoCo or Cobertura XML) to its summary page, and never fails the step itself. Reports are uploaded for 7 days. actionlint and zizmor pass.
+5. **core-api:** JaCoCo 0.8.16 (2026-10-26; Java 25 support), its report after every `test` (HTML and XML); `gradle.lockfile` gains JaCoCo's seven entries (Trivy clean). In CI the console shows only failures (full stack traces) and skips. Also fixed while there: `group` and `version` used Groovy's space syntax, deprecated for Gradle 10 (now `=`), so the build has no deprecation warnings. Today: 330 tests, 41.8% of lines, 47.1% of branches.
+6. **admin-cli:** pytest 9.2.0 and pytest-cov 7.1.0 in the `dev` group. Of their dependencies, coverage and packaging were locked to releases at least two weeks old (7.17.3 and 26.3; the latest were 2 and 8 days old). `tests/test_cli_smoke.py`: every command group's `--help`, the curated datasets' validation, and `-d` refusing a non-curated ID (9 tests). `pyproject.toml`: pytest and coverage settings, Ruff's `S101` ignored for `tests/**`, Pyright checks `tests/`. CI writes its reports to `reports/` (git-ignored).
+7. **researcher-ui:** Vitest 5.1.0 and `@vitest/coverage-v8` 5.1.0 (5.1.1 was 13 days old), installed with `npm install --before=2026-11-17`, so every new indirect package is also at least two weeks old. Five already-locked indirect packages moved to newer patch or minor releases (`postcss` 8.5.26 to 8.5.33, `nanoid`, `picomatch`, `@jridgewell/sourcemap-codec`, `@napi-rs/wasm-runtime`). `vitest.config.mts` (the `@/` alias, Node environment, v8 coverage), `npm test` and `npm run test:coverage`, `utils/passportVisa.test.ts` (3 tests). ESLint ignores `coverage/`; CI's JUnit report goes to `test-results/` (git-ignored). Prettier, ESLint, types, Semgrep and `next build` pass.
+8. **`scripts/refcloud-test.sh`** (bash 3.2, shellcheck clean): runs what each workflow runs, checking for each toolchain (and `node_modules`) without installing anything. All four apps pass in about 30 s.
+9. **Docs:** each app's `CLAUDE.md` "Testing" section (filled in) and `README.md` ("Tests"), the root `CLAUDE.md`'s Core Commands, and `.github/workflows/README.md` (the table, and the shared pattern now covering test workflows and naming what path filters must list).
+10. **Found: a critical advisory published today, already in `develop`:** [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), command injection in `cross-spawn` below 7.1.0, **on Windows only**. `cross-spawn` 7.0.6 comes in through ESLint in both the researcher UI and the docs site, so neither can be exploited here (Linux CI, macOS, Alpine images), but both audits fail on it, for any pull request that touches them (this one included). Vitest added no findings (the UI's audit is identical with and without it). The fix, 7.1.0, was published 2026-11-28 by the same maintainer, with the same dependencies, and the advisory comes from the maintainer's own repository; it has no npm provenance attestation.
+11. **Decided 2026-12-01 (the user): take the maintainer's fix now,** although it's under two weeks old, rather than allowlisting until it ages. `npm update cross-spawn` in the researcher UI and the docs site (a lockfile-only change: ESLint accepts `^7.0.6`) chose **7.1.2** (2026-11-29), not 7.1.0, and that's the right one: 7.1.1 fixed a second Windows-only injection that 7.1.0 still had ([GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f), high), and 7.1.2 fixed a Windows regression from 7.1.0 (batch files found in `PATH`, such as Gradle's, lost their own directory). 8.0.0 (a breaking rewrite) is outside ESLint's range. Nothing else in either lockfile changed. Both audits pass (the UI's leaves 9 moderate findings, below its threshold; the docs' only the allowlisted faker advisory), as do ESLint, the UI's tests and the docs build.
+* **Docs:** each app's `CLAUDE.md` "Testing" section (filled in, not removed) and `README.md`; the root `CLAUDE.md`'s Core Commands; `.github/workflows/README.md`'s table.
+
+### Task 2: Test runners and first tests for the admin CLI and the researcher UI
+
+* **admin-cli (pytest):** the curated datasets' validation and status (with a stand-in database engine), the visa transitions, `list-requests`' identity lookup and its warnings (a stand-in Kratos client), `KratosAdmin` against a local HTTP server, the compute connections' validation, and the allowlist sources (with `git ls-remote` stubbed).
+* **researcher-ui (Vitest, React Testing Library):** `utils/` (passport visas, workflow runs, the GA4GH proxy's path handling), the API routes that forward to core-api (the passport is passed on, paths are checked), and the workflow runs list and cancel dialog.
+* Both run in their `test-<app>.yml`.
+
+### Task 3: Deleting a user (admin CLI)
+
+* **`refcloud user delete`** (by user ID, or by email, looked up in Kratos), for the journey's cleanup and for admins. It refuses while the user has active runs, then deletes (decision 16): the user's refcloud rows (one transaction), Hydra's sessions for the subject, then the Kratos identity, and says what it removed.
+* `KratosAdmin` gains finding an identity by email and deleting an identity; a small Hydra admin client revokes the subject's login and consent sessions. The chart admits the admin CLI on Hydra's admin port (`network-policies.yaml` and its table; `HYDRA_ADMIN_URL` on the admin CLI Deployment).
+* **core-api's run storage sweep:** periodically deletes the files of runs whose `compute_run` rows are gone (any storage: shared filesystem or S3).
+* Unit and integration tests (the integration ones once Task 7 brings Testcontainers to the admin CLI, or here first).
+
+### Task 4: The journey suite's foundations, and the first journey
+
+* `tests/journeys/`: Playwright Test (TypeScript), with lint, formatting, type checks, dependency audit and Semgrep like the UI's.
+* **Configuration:** the target's base URL, the test credentials, the release namespace for `kubectl exec`, and whether to trust a local certificate authority.
+* **Helpers:** the admin CLI runner, with output filtered to the test users; the passport from `/passport`; API clients for the GA4GH services.
+* **The first journey:** before (leftovers), register, request 1000 Genomes, approve, the passport's visa, DRS 200, after (delete). Run from the host against local helm mode (decision 13).
+
+### Task 5: The journey image, `helm test`, and staging
+
+* **The image:** Playwright's base image (browsers included) and `kubectl`; built from `tests/journeys/`; `push-docker-image-journey-tests.yml` with the lockstep tag; added to `REFCLOUD_IMAGES` for minikube; hadolint and Trivy through `deploy/local`'s static analysis; a new ECR repository in the infra repo (shown first, applied by the user).
+* **`helm test`:** a test hook Pod in the chart, its ServiceAccount, Role and RoleBinding (decision 14), the credentials Secret (decision 8; local setup creates a local-only default), reaching the refcloud through its public URL (in minikube, the ingress, with the local certificate authority trusted).
+* **Reports:** how to keep a failure's traces and screenshots once the Pod ends (e.g. keeping the Pod until the next run, or printing them to the log).
+* **Running it:** `helm test` in local helm mode, then on staging (the user runs the staging one).
+
+### Task 6: The full battery
+
+* The rest of the battery (Proposed design): the denied researcher, compute (run, follow, download, cancel, isolation between users), revocation, unauthenticated requests, and Data Connect, refget, service-info.
+* Cleanup that runs even when a step fails, and a check that nothing is left.
+* Run in local helm mode and against staging.
+
+### Task 7: Integration tests
+
+* **core-api (Testcontainers):** Postgres with the Liquibase changelog applied, and:
+  * the `@DataJpaTest` repository tests deferred in spec 0008: keyset paging, quota sums, connection-wide counts, `findByConnectionAndStates`, the migrated visa queries, the visa "exactly one" constraint;
+  * the `@WebMvcTest` controller tests deferred there: the passport and visa checks, the WES quick checks (disallowed workflows, `s3://` values), the concurrent-run, quota and DRS input-size refusals, output path containment, and the WES and TES error format;
+  * the security chains end to end, with a local JWKS standing in for Hydra (the scratch check from spec 0008, kept).
+* **admin-cli:** its database commands against Postgres with the changelog, and `list-requests` and `user delete` against a throwaway Kratos.
+* They run in the `test-<app>.yml` workflows (Docker is available on GitHub's runners).
+
+### Task 8: Docs, the rollout, and checks
+
+* **Docs:** a testing guide (what each layer covers and how to run it), the journey suite's README (running it in each place, its configuration, what it leaves behind), each app's testing sections, and the docs site if it describes development.
+* **Spec 0010:** the journeys as a deployment step (after the production `helm upgrade`), with what to do if they fail.
+* **Checks:** all workflows green on the pull request; the journeys pass with `helm test` in local helm mode and on staging, run by the user.
+
+## Future Directions
+
+* **Tests for the scripts and the setup image** (e.g. with bats), beyond shellcheck.
+* **Journeys in CI,** on an ephemeral minikube on a runner (30–45 minutes): nightly, or before merging into `main`.
+* **Journeys from outside the cluster** (decision 13): `docker run` from another network, to test networking or a WAF on the way in. On EKS, `kubectl` in the container needs the operator's AWS session (the AWS CLI in the image, the kubeconfig and `~/.aws` mounted read-only).

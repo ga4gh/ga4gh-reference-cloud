@@ -38,8 +38,12 @@ All tools are pinned in `build.gradle`, so local runs match CI (`.github/workflo
 
 ### Testing
 
-* TBD: Run all tests
-* TBD: Run specific test file
+Tests run in CI on every pull request that changes core-api (`.github/workflows/test-core-api.yml`, required check `Test (core-api)`), and for changes to `deploy/local/compute/connections.yml`, which `ComputeConfigTest` reads. `./scripts/refcloud-test.sh core-api` runs the same from the repo root.
+
+* Run all tests (TestNG), then the coverage report: `./gradlew test`. Reports: `build/reports/tests/test/index.html`, and coverage in `build/reports/jacoco/test/html/index.html` (JaCoCo; reported, no threshold).
+* Run specific tests: `./gradlew test --tests '*ComputeConfigTest'`, or one method: `--tests '*ComputeConfigTest.absoluteStorageRootIsKept'`. Gradle skips tests that are up to date: add `--rerun` to run them again.
+* Tests live in `src/test/java`, fixtures in `src/test/resources` (`.gitignore` must not hide them: spec 0012 found `*.log` fixtures missing from fresh checkouts).
+* Locally the console shows every test and its output; in CI (`CI` set) only failures, with full stack traces, and skips. The HTML report keeps each test's output either way.
 
 ---
 

@@ -18,6 +18,7 @@ plugins {
     id 'org.springframework.boot' version '4.0.9'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'checkstyle'
+    id 'jacoco'
     id 'com.github.spotbugs' version '6.5.13'
     id 'com.diffplug.spotless' version '8.11.0'
 }
@@ -26,8 +27,8 @@ base {
     archivesName = 'refcloud-api'
 }
 
-group 'org.ga4gh'
-version '0.1.0'
+group = 'org.ga4gh'
+version = '0.1.0'
 
 // same JDK locally and in CI (matches the Dockerfile's JDK 25); foojay downloads it if it isn't installed
 java {
@@ -90,9 +91,29 @@ springBoot {
 
 test {
     useTestNG()
+    // locally, every test and its output on the console. in CI (which sets CI), only failures (with their full
+    // stack traces) and skips, so a failure isn't buried. the HTML report (build/reports/tests/test) keeps every
+    // test's output either way
+    def ci = System.getenv('CI') != null
     testLogging {
-        events "passed", "skipped", "failed"
-        showStandardStreams = true // make true for log output to console
+        events = ci ? ["skipped", "failed"] : ["passed", "skipped", "failed"]
+        exceptionFormat = "full"
+        showStandardStreams = !ci
+    }
+    // coverage is reported, with no threshold (spec 0016)
+    finalizedBy jacocoTestReport
+}
+
+// coverage: build/reports/jacoco/test (html, and xml for CI's summary)
+jacoco {
+    toolVersion = '0.8.16'
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
     }
 }
 

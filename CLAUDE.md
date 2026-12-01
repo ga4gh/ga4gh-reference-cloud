@@ -18,10 +18,11 @@ High-level bash/zsh scripts are located in the `scripts/` directory. Scripts inc
 * static analysis of the helm chart (`deploy/helm`): `./scripts/refcloud-static-analysis-helm.sh` (bash, needs only Docker; see `deploy/helm/README.md`)
 * static analysis of the GitHub Actions workflows: `./scripts/refcloud-static-analysis-workflows.sh` (bash, needs only Docker; conventions in `.github/workflows/README.md`)
 * secret scanning (gitleaks): `./scripts/refcloud-static-analysis-secrets.sh` scans the full git history (as CI does); `./scripts/refcloud-static-analysis-secrets.sh staged` scans staged changes, so run it before committing
+* tests: `./scripts/refcloud-test.sh` runs every app's tests, as the `test-<app>.yml` workflows do (or one app: `./scripts/refcloud-test.sh core-api`); each app's own commands are in its `README.md` and `CLAUDE.md`. Needs each app's toolchain, as native mode does
 
 Scripts are run from the repo root and share constants/functions in `scripts/lib/common.sh`.
 
-Each app's static analysis commands (lint, format, type check, security) are in its `README.md` and `CLAUDE.md`. Every check also runs in CI (`.github/workflows/static-analysis-*.yml`) with pinned tool versions, so local runs match CI.
+Each app's static analysis commands (lint, format, type check, security) are in its `README.md` and `CLAUDE.md`. Every check also runs in CI (`.github/workflows/static-analysis-*.yml`) with pinned tool versions, so local runs match CI. Each app's tests run in CI too (`.github/workflows/test-*.yml`), with coverage reported (no threshold).
 
 ## Repository Layout
 

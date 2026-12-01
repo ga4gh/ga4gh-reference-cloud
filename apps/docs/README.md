@@ -17,6 +17,10 @@ The docs site is built using [Docusaurus](https://docusaurus.io/), a modern stat
 * Build "production" server: `npm run build`
 * Rebuild GA4GH OpenAPI Documentation: `npm run clear && npx docusaurus gen-api-docs all`
 
+## Tests
+
+The site has no unit tests: its production build is the test, run in CI on every pull request that changes the docs. It fails on a broken link. Run it locally before opening a PR: `npm run build`. From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+
 ## Static Analysis
 
 Static analysis runs in CI on every pull request that changes `apps/docs/`, and weekly so that new dependency advisories surface. All tools are pinned, so local runs match CI. Run the checks locally before opening a PR:

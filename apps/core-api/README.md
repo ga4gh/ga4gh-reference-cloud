@@ -12,6 +12,17 @@ To run the core API by itself, see below.
 
 * Run the core API server: `./gradlew bootRun`
 
+## Tests
+
+Unit tests (TestNG) run in CI on every pull request that changes core-api. Run them locally before opening a PR:
+
+| Task | Command |
+|-|-|
+| All tests, then the coverage report | `./gradlew test` |
+| One test class (add `--rerun` to repeat an up-to-date run) | `./gradlew test --tests '*ComputeConfigTest'` |
+
+Reports: `build/reports/tests/test/index.html`, and coverage (JaCoCo; reported, with no threshold) in `build/reports/jacoco/test/html/index.html`. From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+
 ## Static Analysis
 
 Static analysis runs in CI on every pull request that changes `apps/core-api/`, and weekly. The Gradle-based tools are pinned in `build.gradle`, so local runs match CI. Run them all with `./gradlew staticAnalysis`, or a single check:

@@ -1,0 +1,89 @@
+name: Test - Researcher UI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read # paths-filter lists the PR's changed files via the GitHub API
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # always runs (no workflow-level paths filter), so the required check below always reports a status
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      # manual runs always test everything
+      researcher-ui: ${{ github.event_name != 'pull_request' || steps.filter.outputs.researcher-ui == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            researcher-ui:
+              - 'apps/researcher-ui/**'
+              - '.github/scripts/test-summary.py'
+              - '.github/workflows/test-researcher-ui.yml'
+
+  # required status check. skipped (which GitHub counts as passing) when the researcher UI is unchanged.
+  # runs and fails if detect-changes didn't succeed, since a skip would otherwise let the PR merge untested
+  test:
+    name: Test (researcher-ui)
+    needs: detect-changes
+    if: ${{ !cancelled() && (needs.detect-changes.result != 'success' || needs.detect-changes.outputs.researcher-ui == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/researcher-ui
+    steps:
+      - name: Fail if change detection failed
+        if: needs.detect-changes.result != 'success'
+        working-directory: . # runs before checkout, so apps/<app> doesn't exist yet
+        run: |
+          echo "::error::detect-changes did not succeed (${{ needs.detect-changes.result }}), so changes could not be checked"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.15.0" # matches the Dockerfile
+          cache: npm
+          cache-dependency-path: apps/researcher-ui/package-lock.json
+
+      # installs the exact versions in package-lock.json; fails if it is out of sync with package.json
+      - name: Install dependencies
+        id: install
+        run: npm ci
+
+      # each step runs even if an earlier one fails, so a single run reports every problem
+      - name: Unit tests (vitest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:coverage -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
+
+      - name: Summary (tests and coverage)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: >-
+          python3 ../../.github/scripts/test-summary.py --title researcher-ui
+          --junit test-results/junit.xml --cobertura coverage/cobertura-coverage.xml
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: researcher-ui-test-reports
+          path: |
+            apps/researcher-ui/test-results/
+            apps/researcher-ui/coverage/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # the production build, as the image builds it (it reads its settings at runtime, so it needs none here)
+      - name: Build (next build)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build

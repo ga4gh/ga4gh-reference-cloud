@@ -38,6 +38,8 @@ pip-delete-this-directory.txt
 
 # Unit test / coverage reports
 htmlcov/
+# CI's test reports (junit, coverage xml and html: test-admin-cli.yml)
+/reports/
 .tox/
 .nox/
 .coverage

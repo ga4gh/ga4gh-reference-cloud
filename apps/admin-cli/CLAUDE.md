@@ -60,8 +60,11 @@ Ruff and Pyright are pinned in the `dev` dependency group (`uv.lock`), so local 
 
 ### Testing
 
-* TBD: Run all tests
-* TBD: Run specific test file
+Tests run in CI on every pull request that changes the admin CLI (`.github/workflows/test-admin-cli.yml`, required check `Test (admin-cli)`). `./scripts/refcloud-test.sh admin-cli` runs the same from the repo root. pytest and pytest-cov are pinned in the `dev` group; config in `pyproject.toml`.
+
+* Run all tests: `uv run pytest`. With coverage (reported, no threshold): `uv run pytest --cov --cov-report=term --cov-report=html` (report in `htmlcov/`).
+* Run specific tests: `uv run pytest tests/test_cli_smoke.py`, one test: `uv run pytest tests/test_cli_smoke.py::test_curated_datasets_are_valid`, or by name: `uv run pytest -k curated`.
+* Tests live in `tests/`. Unit tests never touch a real database or Kratos: use stand-ins (and click's `CliRunner` for commands). Ruff allows `assert` there (`S101` is ignored for `tests/**`), and Pyright checks them too.
 
 ---
 

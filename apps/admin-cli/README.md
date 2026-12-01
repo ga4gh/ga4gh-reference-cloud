@@ -90,6 +90,18 @@ Researchers request access to a controlled resource (e.g. a dataset) through the
 
 Users are identified by their user ID (the `sub` of their token, which is their Kratos identity ID). `list-requests` also shows each requester's email and name, looked up in Kratos's admin API (`KRATOS_ADMIN_URL`). If Kratos can't be reached, or an account no longer exists, the user is shown as `unknown` with a warning, and the list still works. The commands that change a request's status take the user ID. A transition that doesn't apply to a request's current status (e.g. revoking a request that was never approved) is refused with an explanation, and nothing changes.
 
+## Tests
+
+Unit tests (pytest) run in CI on every pull request that changes the admin CLI. They never touch a real database or Kratos. Run them locally before opening a PR:
+
+| Task | Command |
+|-|-|
+| All tests | `uv run pytest` |
+| With coverage (reported, with no threshold; report in `htmlcov/`) | `uv run pytest --cov --cov-report=term --cov-report=html` |
+| One file, or tests by name | `uv run pytest tests/test_cli_smoke.py`, `uv run pytest -k curated` |
+
+From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+
 ## Static Analysis
 
 Formatting, linting (including security rules), type checks, and a dependency vulnerability audit run in CI on every pull request that changes `apps/admin-cli/`, and weekly. The Python tools are pinned in the `dev` dependency group, so `uv sync` installs the same versions CI uses; the audit runs Trivy from a pinned Docker image, so it needs only Docker. Run them locally before opening a PR:
