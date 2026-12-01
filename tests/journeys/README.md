@@ -23,7 +23,13 @@ Every setting comes from the environment. Nothing has a default that could point
 
 The admin steps run `kubectl exec deploy/refcloud-admin-cli -- refcloud ...`, so the run needs access to the cluster: inside it, the test pod's ServiceAccount; from a developer's machine, kubectl's own.
 
-**From a developer's machine, against local helm mode** (start it with `./scripts/refcloud-run-helm.sh`), from `tests/journeys/`:
+**Inside the cluster, with `helm test`** (how deployments run it): the chart's test hook runs this image as a Pod, with the account from the Secret `refcloud-journey-tests`. Locally, setup creates that Secret. **On staging and production it's a manual step, once per environment:** the operator creates it with the team's test mailbox and the password, before the first `helm test` (see `deploy/helm/README.md`, Journey tests on AWS):
+
+```sh
+helm --kube-context minikube test refcloud --logs
+```
+
+**From a developer's machine, against local helm mode** (while building the suite) (start it with `./scripts/refcloud-run-helm.sh`), from `tests/journeys/`:
 
 ```sh
 npm ci

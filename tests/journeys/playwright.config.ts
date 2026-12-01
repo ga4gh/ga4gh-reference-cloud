@@ -14,6 +14,8 @@ export default defineConfig({
   timeout: 10 * 60_000,
   expect: { timeout: 15_000 },
   reporter: [["list"]],
+  // the image writes it under /tmp, which the chart mounts (the root filesystem is read-only there)
+  outputDir: process.env.REFCLOUD_JOURNEY_OUTPUT_DIR || "test-results",
   use: {
     baseURL: config.baseUrl.toString(),
     ignoreHTTPSErrors: config.ignoreTlsErrors,
@@ -22,6 +24,11 @@ export default defineConfig({
     // fields as dots
     trace: config.local ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
+    // inside minikube, *.localhost must reach the ingress controller, not Chromium's own loopback. the API requests
+    // resolve the name through /etc/hosts (the chart's hostAliases)
+    launchOptions: config.resolveTo
+      ? { args: [`--host-resolver-rules=MAP ${config.baseUrl.hostname} ${config.resolveTo}`] }
+      : {},
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

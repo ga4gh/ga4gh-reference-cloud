@@ -148,11 +148,24 @@ kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
 # e.g. kubectl exec deploy/refcloud-admin-cli -- refcloud dataset curated list
 ```
 
+### Journey tests
+
+`helm test` runs the journey tests ([`tests/journeys/`](../../tests/journeys/README.md)) in a Pod: they register test researchers through the researcher UI, have the admin approve them with the admin CLI, call the GA4GH APIs with their passport, and delete them at the end, even after a failure. They reach the refcloud through its public URL, like any researcher.
+
+```sh
+helm --kube-context minikube test refcloud --logs
+```
+
+* The test account comes from the Secret `refcloud-journey-tests` (keys `email`, `password`). Locally there's nothing to do: setup creates it once with a made-up `example.org` address and a random password, and `--reset` deletes it. On AWS it's a manual step, once per environment ([Journey tests on AWS](#journey-tests-on-aws)).
+* The Pod's ServiceAccount may exec into pods in the release namespace (for `kubectl exec deploy/refcloud-admin-cli`), and exists only while the test runs: Helm deletes it, its Role and RoleBinding after the run, passed or failed. The Pod stays until the next run, so `kubectl logs refcloud-journey-tests` shows the last run's report.
+* A failure's report is the log: each step, and which failed and why. Screenshots don't outlive the Pod, and traces aren't kept for the cluster at all (they record the test password).
+* In minikube the Pod reaches `refcloud.ga4gh.localhost` through the ingress controller (its address looked up when the chart is deployed), and accepts the local certificate authority's certificates.
+
 ### Troubleshooting
 
 * **minikube won't start / `kubelet: Stopped`, `apiserver: Stopped`:** the cluster state is broken (e.g. after a Docker Desktop restart or upgrade). Recreate it with `minikube delete && minikube start --driver=docker`, then re-run `./scripts/refcloud-setup.sh`.
 * **A pod is refused in the compute namespace (`violates PodSecurity "restricted:latest"`):** the namespace enforces the strictest Pod Security level. A pod you start there yourself, e.g. to check the NetworkPolicies, needs a restricted security context, as in the `np-check` example under Network Policies.
-* **New pods stay in `ContainerCreating`, and `kubectl describe pod` shows `plugin type="calico" failed ... connection is unauthorized: Unauthorized`** (e.g. the deploy times out in a migration Job): Calico's network plugin token expired without being renewed, which can happen after the laptop sleeps. Running pods are unaffected. Setup and the run script check the token (asking the API server whether it's still accepted) and restart Calico when it has expired. If it expires while the release is running (e.g. a compute run's Jobs don't start), restart Calico's node agent, which writes a new token: `kubectl --context minikube -n kube-system rollout restart daemonset calico-node`.
+* **New pods stay in `ContainerCreating`, and `kubectl describe pod` shows `plugin type="calico" failed ... connection is unauthorized: Unauthorized`** (e.g. the deploy times out in a migration Job): Calico's network plugin token expired without being renewed, which can happen after the laptop sleeps. Running pods keep running, but none can start or stop. The token lasts 24 hours from Calico's last start, and minikube's Calico never renews it. Setup and the run script check it (asking the API server whether it's still accepted, and reading its expiry) and restart Calico when it has expired or has less than 12 hours left, so a deploy always has at least half a day. If it expires while the release is running (e.g. a compute run's Jobs don't start), restart Calico's node agent, which writes a new token: `kubectl --context minikube -n kube-system rollout restart daemonset calico-node`.
 * **An image build fails:** see the log path printed by the run script in `$TMPDIR/refcloud-build-logs/`.
 * **The deploy fails:** check `kubectl get pods`, `kubectl get jobs` and `kubectl logs <pod>`. A failed migration Job is kept for inspection and replaced on the next deploy. If a setup Job failed, its log ends with an `[ERROR]` line saying what to fix: `kubectl logs job/setup-predeploy`, or `kubectl logs job/setup-postdeploy --all-containers`.
 * **Liquibase migration fails with `relation "..." already exists`:** your local database recorded migrations under the old changelog path. Run this once (or `./scripts/refcloud-setup.sh --reset`):
@@ -324,9 +337,28 @@ kubectl exec deploy/refcloud-admin-cli -- refcloud compute-platform enable -p ne
 
 On AWS, compute needs no Secrets.
 
+### Journey tests on AWS
+
+Run the journey tests during a deployment, after `helm upgrade` (the image `refcloud-journey-tests` has the release's tag). They create and delete their own test researchers, with the team's test mailbox.
+
+**A manual step, once per environment:** create the Secret `refcloud-journey-tests` in the release namespace before the environment's first `helm test`. Neither the run script nor the chart's setup Jobs create it on AWS: it holds the test mailbox (never committed) and a password you choose. It stays across upgrades and uninstalls, so later deployments only run `helm test`. Locally, `refcloud-setup.sh` creates its own, so there's nothing to do. Without it, `helm test` fails at once, naming the Secret.
+
+```sh
+# once per environment
+kubectl -n <namespace> create secret generic refcloud-journey-tests \
+  --from-literal=email='<the test mailbox>' \
+  --from-literal=password='<the test researchers' password>'
+# every deployment, after helm upgrade
+helm -n <namespace> test <release> --logs --timeout 15m
+```
+
+The test researcher is the mailbox's address, and the denied researcher its plus-address (`<name>+denied@<domain>`). The password is the refcloud accounts' (Kratos's password rules apply), not the mailbox's own.
+
 ### Secrets
 
-The chart expects these secrets in the release namespace. Locally, `refcloud-setup.sh` creates them all. Everywhere, `setup-predeploy` creates any that are missing, except `refcloud-db-bootstrap` and the local-only ones, with random values, and never changes an existing one (see [Setup Jobs](#setup-jobs)).
+The chart expects these secrets in the release namespace. Locally, `refcloud-setup.sh` creates them all. Everywhere, `setup-predeploy` creates any that are missing, except `refcloud-db-bootstrap`, `refcloud-journey-tests` and the local-only ones, with random values, and never changes an existing one (see [Setup Jobs](#setup-jobs)).
+
+**One Secret is always created by hand on AWS: `refcloud-journey-tests`,** once per environment (staging, production), before the environment's first `helm test`. It holds the journey tests' account: the team's test mailbox, which is never committed, and the password you choose, so nothing can generate it. Deploys never need it; only `helm test` reads it, and it stays across upgrades and uninstalls. See [Journey tests on AWS](#journey-tests-on-aws).
 
 | Secret | Keys |
 |---|---|
@@ -345,6 +377,7 @@ The chart expects these secrets in the release namespace. Locally, `refcloud-set
 | `refcloud-compute-s3-root` | `access-key-id`, `secret-access-key`: RustFS's root account, used only by its setup Job (local only) |
 | `refcloud-compute-s3-core-api` | `access-key-id`, `secret-access-key`: core-api's RustFS user (local only) |
 | `refcloud-compute-s3-funnel` | `access-key-id`, `secret-access-key`: Funnel's RustFS user, which the chart copies into the compute namespace for its workers (local only) |
+| `refcloud-journey-tests` | `email`, `password`: the journey tests' account, read only by `helm test`. **Created by hand** on AWS, once per environment; locally, `refcloud-setup.sh` creates one with a made-up address and a random password |
 
 ### The bootstrap login
 

@@ -1,0 +1,144 @@
+{{- /*
+The journey tests (spec 0016, tests/journeys/): `helm test <release>` runs the suite in a Pod against the deployment's
+public URL (https://<baseURL>), as researchers reach it, never in-cluster addresses. Its test users are registered
+and deleted by each run, with the email and password from the Secret refcloud-journey-tests (keys email, password):
+setup creates a local-only one, and the operator creates it on staging and production.
+
+The admin's steps run `kubectl exec deploy/refcloud-admin-cli -- refcloud ...`, so the Pod's ServiceAccount may exec
+into pods in the release namespace (Kubernetes can't limit exec to a Deployment's pod, whose name is generated). The
+ServiceAccount, Role and RoleBinding are test hooks that exist only while the test runs: Helm deletes them after it,
+passed or failed (hook-succeeded,hook-failed). The Pod stays, for `kubectl logs`, until the next run.
+
+In minikube (cloudEnvironment local), the base URL's *.localhost host must reach the ingress controller: hostAliases
+for the suite's API requests, and REFCLOUD_JOURNEY_RESOLVE_TO for Chromium, which resolves *.localhost to its own
+loopback. The controller's address is looked up when the chart is deployed. The local certificate authority's
+certificates are accepted there only.
+*/ -}}
+{{- $local := eq .Values.ga4gh.referenceCloud.cloudEnvironment "local" }}
+{{- $ingressIp := "" }}
+{{- if $local }}
+{{- $ingress := lookup "v1" "Service" "ingress-nginx" "ingress-nginx-controller" }}
+{{- if $ingress }}
+{{- $ingressIp = $ingress.spec.clusterIP }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: refcloud-journey-tests
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-weight": "-1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: refcloud-journey-tests
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-weight": "-1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+rules:
+  # kubectl exec deploy/refcloud-admin-cli: read the Deployment, find its pod, exec into it
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: refcloud-journey-tests
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-weight": "-1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: refcloud-journey-tests
+subjects:
+  - kind: ServiceAccount
+    name: refcloud-journey-tests
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: refcloud-journey-tests
+  labels:
+    app.kubernetes.io/name: refcloud-journey-tests
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  restartPolicy: Never
+  serviceAccountName: refcloud-journey-tests
+  # a backstop: the suite's own timeouts end a stuck journey sooner
+  activeDeadlineSeconds: 1800
+  {{- include "refcloud.podSecurityContext" 10001 | nindent 2 }}
+  {{- if $ingressIp }}
+  hostAliases:
+    - ip: {{ $ingressIp | quote }}
+      hostnames:
+        - {{ .Values.ga4gh.referenceCloud.baseURL | quote }}
+  {{- end }}
+  volumes:
+    - name: tmp
+      emptyDir: {}
+    # Chromium needs more shared memory than a container's default 64 MB
+    - name: shm
+      emptyDir:
+        medium: Memory
+        sizeLimit: 1Gi
+  containers:
+    - name: journey-tests
+      image: {{ include "refcloud.image" (dict "root" . "repository" "refcloud-journey-tests") }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- include "refcloud.containerSecurityContext" . | nindent 6 }}
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1Gi
+        limits:
+          memory: 2Gi
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: shm
+          mountPath: /dev/shm
+      # the Secret is optional here, so a missing one fails the run at once with a message naming it, rather than the
+      # Pod never starting and helm test waiting out its timeout
+      env:
+        - name: REFCLOUD_JOURNEY_BASE_URL
+          value: https://{{ .Values.ga4gh.referenceCloud.baseURL }}
+        - name: REFCLOUD_JOURNEY_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: refcloud-journey-tests
+              key: email
+              optional: true
+        - name: REFCLOUD_JOURNEY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: refcloud-journey-tests
+              key: password
+              optional: true
+        - name: REFCLOUD_JOURNEY_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        {{- if $local }}
+        - name: REFCLOUD_JOURNEY_IGNORE_TLS_ERRORS
+          value: "1"
+        {{- end }}
+        {{- if $ingressIp }}
+        - name: REFCLOUD_JOURNEY_RESOLVE_TO
+          value: {{ $ingressIp | quote }}
+        {{- end }}
+  {{- include "refcloud.imagePullSecrets" . | nindent 2 }}

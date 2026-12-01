@@ -3,6 +3,7 @@
 // given. In `helm test` they come from the release (the URL) and a Secret (the account).
 
 import { existsSync, readFileSync } from "node:fs";
+import { isIP } from "node:net";
 
 // a Kubernetes pod's own namespace, when the suite runs inside the cluster
 const SERVICE_ACCOUNT_NAMESPACE = "/var/run/secrets/kubernetes.io/serviceaccount/namespace";
@@ -24,6 +25,9 @@ export type Config = {
   // a local deployment (*.localhost), whose test password is a throwaway: only there are Playwright traces kept, since
   // a trace records what's typed (the password) and the requests sent (the passport), and can't redact them
   local: boolean;
+  // the address to reach the base URL's host at, for a *.localhost deployment from inside its cluster (the ingress
+  // controller): Chromium resolves every *.localhost name to its own loopback, ignoring /etc/hosts
+  resolveTo?: string;
 };
 
 export class ConfigError extends Error {}
@@ -31,7 +35,10 @@ export class ConfigError extends Error {}
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]?.trim();
   if (!value) {
-    throw new ConfigError(`${name} is required (see tests/journeys/README.md)`);
+    throw new ConfigError(
+      `${name} is required. With helm test it comes from the Secret refcloud-journey-tests, which the operator ` +
+        "creates once per environment (local setup creates its own): see deploy/helm/README.md, Journey tests",
+    );
   }
   return value;
 }
@@ -55,6 +62,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (ignoreTlsErrors && !baseUrl.hostname.endsWith(".localhost")) {
     throw new ConfigError("REFCLOUD_JOURNEY_IGNORE_TLS_ERRORS is only for a *.localhost deployment");
   }
+  const resolveTo = env.REFCLOUD_JOURNEY_RESOLVE_TO?.trim() || undefined;
+  if (resolveTo && (!isIP(resolveTo) || !baseUrl.hostname.endsWith(".localhost"))) {
+    throw new ConfigError(
+      "REFCLOUD_JOURNEY_RESOLVE_TO must be an IP address, and is only for a *.localhost deployment",
+    );
+  }
   const inCluster = existsSync(SERVICE_ACCOUNT_NAMESPACE)
     ? readFileSync(SERVICE_ACCOUNT_NAMESPACE, "utf8").trim()
     : undefined;
@@ -67,5 +80,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     kubeContext: env.REFCLOUD_JOURNEY_KUBE_CONTEXT?.trim() || undefined,
     ignoreTlsErrors,
     local: baseUrl.hostname.endsWith(".localhost"),
+    resolveTo,
   };
 }

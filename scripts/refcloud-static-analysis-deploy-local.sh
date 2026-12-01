@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # Static analysis for the local deployment context (deploy/local, including its Dockerfiles), the app Dockerfiles
-# (apps/**/Dockerfile), the compute images (compute/images/**/Dockerfile, e.g. the Nextflow image) and the helm
-# chart's setup image (deploy/helm/setup/Dockerfile).
+# (apps/**/Dockerfile), the compute images (compute/images/**/Dockerfile, e.g. the Nextflow image), the helm
+# chart's setup image (deploy/helm/setup/Dockerfile) and the journey tests' image (tests/journeys/Dockerfile).
 # Every tool runs from a pinned docker image (version + digest), so the only requirement is Docker, and
 # local runs match CI (.github/workflows/static-analysis-deploy-local.yml), which calls this script.
 #
@@ -58,7 +58,7 @@ log_error() {
 # app, compute image, setup image and deploy/local Dockerfiles, relative to the repo root (dependency directories
 # excluded)
 list_dockerfiles() {
-  find apps compute/images deploy/helm/setup deploy/local -name Dockerfile -not -path '*/node_modules/*' -not -path '*/.venv/*' | sort
+  find apps compute/images deploy/helm/setup deploy/local tests/journeys -name Dockerfile -not -path '*/node_modules/*' -not -path '*/.venv/*' | sort
 }
 
 # trivy, with the repo mounted read-only at /repo and a persistent cache
