@@ -81,6 +81,10 @@ To start all services in helm mode, run `./scripts/refcloud-run-helm.sh` (`--dow
 
 Native and helm mode both use port 443, so only one can run at a time.
 
+### Testing
+
+See the [testing guide](./docs/TESTING.md) for the unit, integration and journey tests, and how to run them (`./scripts/refcloud-test.sh` runs every app's tests).
+
 ## Contributing
 
 If you are interested in helping us build the reference cloud, please see the documentation on [how to contribute](./docs/CONTRIBUTING.md).

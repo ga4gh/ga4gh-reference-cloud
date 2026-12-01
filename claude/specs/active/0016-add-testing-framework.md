@@ -311,6 +311,7 @@ Built 2026-12-01:
    * Data Connect gives a bigint (refget's `length`) as a string, by its data model's type mapping;
    * the 1000 Genomes objects' DRS checksum is S3's ETag (the MD5 of a single-part upload), not an `md5` entry: the compute demo compares the first checksum the same way. `drsMd5` takes an `md5`, or else a single-part ETag, and fails clearly otherwise.
 8. **Runs: passed locally,** from the host (each journey, then both together in about a minute) and inside the cluster with `helm test` (both in 53 s, after rebuilding the journey image in minikube under the release's tag: the redeploy had built it before the fixes above). No test users were left after any run, failed ones included.
+9. **Staging: passed 2026-12-01** (`helm test` after the upgrade to this task's build, revision 14), run by the user: the compute journey in 2.0 min (on the AWS platform) and data access in 15.6 s, 2.6 min in all. The test's RBAC hooks were deleted afterwards and only the Completed pod was left. `user delete --if-exists` then found nothing to delete for either test account (the mailbox and its plus-address).
 
 ### Task 7: Integration tests
 
@@ -366,9 +367,24 @@ Built 2026-12-01:
 * **Spec 0010:** the journeys as a deployment step (after the production `helm upgrade`), with what to do if they fail.
 * **Checks:** all workflows green on the pull request; the journeys pass with `helm test` in local helm mode and on staging, run by the user.
 
+**Decisions (Task 8):**
+
+Agreed 2026-12-01 (the user):
+1. **The testing guide is `docs/TESTING.md`,** beside `CONTRIBUTING.md`, with one-line pointers from the root README, `CONTRIBUTING.md` and the docs index. The docs site is for researchers, so it has no testing page.
+2. **In spec 0010, the journeys are a step of Task 6 (After deploying),** run once production's datasets are re-onboarded and the AWS compute platform is registered and enabled. They need both: the journeys use 1000 Genomes by its new ID, and the compute journey is skipped without a healthy platform that allowlists `drs-checksum`. They replace most of the manual browser checks. Kept by hand are what they don't cover: the Explore Data page, the compute nodes coming and going, and the platform's kill switch.
+3. **If they fail in production:** read the report (`kubectl logs refcloud-journey-tests`), check that no test user was left (`refcloud user delete --email ... --if-exists -y` for both accounts), and run them once more, in case the failure was transient (e.g. compute nodes still starting). If they fail again, treat it as a real problem and decide on a rollback as spec 0010 says. A failure's screenshots stay in the finished pod, so only the log is available: retrieving them is a Future Direction.
+4. **Final checks:** `helm test` once more in local helm mode, and on staging with the final commit's image tag (Task 7 changed core-api's `WesRunController`), run by the user; then the user removes this branch from the 8 `push-docker-image-*.yml` triggers and opens the pull request into `develop`.
+
+Built 2026-12-01:
+
+5. **`docs/TESTING.md`:** the three layers (what each checks, where it lives, when it runs), which layer a new test belongs in, running them locally (`./scripts/refcloud-test.sh`, `--unit`, and each app's commands and coverage reports), CI (`test-<app>.yml`, the required checks, summaries and artifacts), the journeys in each environment and what to do when one fails, and the conventions (made-up identities only, comments on tests that pin fixed bugs, integration tests on throwaway containers). Pointers to it from the root README, `docs/CONTRIBUTING.md` and `docs/README.md`.
+6. **The journey suite's `README.md`:** the staging and production `helm test` command, the timings on AWS, `REFCLOUD_JOURNEY_RESOLVE_TO` and `REFCLOUD_JOURNEY_OUTPUT_DIR` (set by the chart), and "When a journey fails". `deploy/helm/README.md`: the AWS timing, and `helm test --timeout 20m` (from 15m, as on staging).
+7. **Spec 0010, Task 6:** the compute platform is registered first, then the journey tests (`helm test`, with what they cover and the four steps for a failure). They replace the manual browser checks and the demo run. By hand: the Explore Data page, the run's files under its own prefix (soon after the journeys, before the sweep), the compute nodes coming and going, and the kill switch.
+
 ## Future Directions
 
 * **Tests for the scripts and the setup image** (e.g. with bats), beyond shellcheck.
 * **Traces on staging and production** (Task 4, decision 8): Playwright traces record the test password and the passport, so they're kept only locally. Redacting them after a run (rewriting the trace's files without the password and tokens) would let staging and production keep them too, if their screenshots aren't enough to debug failures.
 * **Journeys in CI,** on an ephemeral minikube on a runner (30–45 minutes): nightly, or before merging into `main`.
+* **A failed journey's screenshots from the cluster** (Task 8, decision 3): `helm test` keeps them in the finished pod's `emptyDir`, which nothing can read, so staging and production keep only the log. The test could print where each failure's screenshot is and upload them (e.g. to the run's S3 bucket), or keep the pod running briefly after a failure for `kubectl cp`.
 * **Journeys from outside the cluster** (decision 13): `docker run` from another network, to test networking or a WAF on the way in. On EKS, `kubectl` in the container needs the operator's AWS session (the AWS CLI in the image, the kubeconfig and `~/.aws` mounted read-only).
