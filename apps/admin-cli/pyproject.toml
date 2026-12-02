@@ -25,7 +25,10 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pyright[nodejs]==1.1.414",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
     "ruff==0.17.4",
+    "testcontainers==4.15.0",
 ]
 
 [tool.ruff]
@@ -37,9 +40,26 @@ src = ["src"]
 # E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade, S bandit (security)
 select = ["E", "W", "F", "I", "B", "UP", "S"]
 
+[tool.ruff.lint.per-file-ignores]
+# pytest's assertions are plain asserts (Bandit's S101 is about asserts in production code)
+"tests/**" = ["S101"]
+
 [tool.pyright]
-include = ["src"]
+include = ["src", "tests"]
 typeCheckingMode = "standard"
 pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
+
+# tests: uv run pytest (spec 0016). coverage is reported, with no threshold. the integration tests (tests/integration,
+# Testcontainers: they need Docker) run only when asked for: uv run pytest -m integration (a later -m wins)
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-m", "not integration"]
+markers = [
+    "integration: needs Docker; runs the CLI against Postgres (migrated with core-api's changelog), Kratos and Hydra in containers",
+]
+
+[tool.coverage.run]
+source = ["refcloud"]
+branch = true

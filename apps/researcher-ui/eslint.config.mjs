@@ -9,7 +9,8 @@ const eslintConfig = defineConfig([
   // turns off stylistic rules that conflict with prettier, which owns formatting
   prettier,
   // override default ignores of eslint-config-next
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // (coverage/ is the generated test coverage report)
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "coverage/**"]),
 ]);
 
 export default eslintConfig;

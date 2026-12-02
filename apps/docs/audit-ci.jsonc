@@ -9,5 +9,13 @@
     // no fixed version is compatible (postman-collection needs the faker 5 API; forcing faker 10 breaks the build).
     // only reachable at build time with our own openapi specs as input; the docs ship as static html
     "GHSA-qxc2-j82w-r537",
+    // websocket-driver below 0.8.1: memory exhaustion from zero-length fragmented frames, and from data buffered
+    // after the socket closes. it comes only through webpack-dev-server -> sockjs (the dev server, never the static
+    // site), and Docusaurus leaves the dev server on its default ws transport, so sockjs is never loaded.
+    // websocket-driver is overridden to 0.8.0, which fixes the rest of its advisories; 0.8.1 fixes these, but was
+    // published 2026-11-26, under the two-week package age rule. after 2026-12-10: set the override to 0.8.1
+    // (npm install --before=<two weeks ago>) and remove these two entries
+    "GHSA-7487-9gcw-9w8w",
+    "GHSA-v674-7268-hvqh",
   ],
 }

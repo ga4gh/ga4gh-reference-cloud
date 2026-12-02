@@ -4,6 +4,7 @@ git and TRS entries are pinned to a full commit sha, resolved when the entry is 
 are supported for now: the workflow_url a researcher submits is GitHub's URL for the main script at that commit.
 """
 
+import http.client
 import json
 import os
 import re
@@ -38,7 +39,9 @@ class SourceError(Exception):
 def github_repository(repository_url):
     """Canonical https://github.com/{owner}/{repo} for a GitHub repository URL"""
     match = GITHUB_REPOSITORY.match(repository_url)
-    if match is None:
+    # "." and ".." match the name pattern but aren't GitHub names: a URL resolves them away (the workflow URL could
+    # never be fetched), and a full commit sha skips the ls-remote check that would otherwise catch them
+    if match is None or {match["owner"], match["repo"]} & {".", ".."}:
         raise SourceError(f"repository ({repository_url}): {UNSUPPORTED_REPOSITORY}")
     return f"https://github.com/{match['owner']}/{match['repo']}"
 
@@ -133,5 +136,7 @@ def _fetch_json(url):
             return json.load(response)
     except urllib.error.HTTPError as error:
         raise SourceError(f"TRS request failed ({error.code}) for {url}") from None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+    # URLError and timeouts are OSErrors; a server closing the connection mid-response raises an OSError or an
+    # HTTPException that urllib doesn't wrap in URLError
+    except (OSError, http.client.HTTPException, json.JSONDecodeError) as error:
         raise SourceError(f"TRS request failed for {url}: {error}") from None

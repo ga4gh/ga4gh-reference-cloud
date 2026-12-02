@@ -57,6 +57,7 @@ K8S_SECRETS=(
   refcloud-compute-s3-root
   refcloud-compute-s3-core-api
   refcloud-compute-s3-funnel
+  refcloud-journey-tests
 )
 # RustFS's data claim: kept when the release is uninstalled (--down) so run outputs survive, deleted on --reset with
 # the RustFS credentials above, which go with it (deploy/helm/charts/app/templates/apps/rustfs/pvc.yaml)
@@ -72,6 +73,7 @@ REFCLOUD_IMAGES=(
   "refcloud-admin-cli:.:apps/admin-cli/Dockerfile"
   "refcloud-nextflow:compute/images/nextflow:Dockerfile"
   "refcloud-setup:deploy/helm/setup:Dockerfile"
+  "refcloud-journey-tests:tests/journeys:Dockerfile"
 )
 # the chart's setup Jobs (deploy/helm/charts/app/templates/apps/setup). Helm hooks, so uninstalling the release leaves
 # them (and, after a failed deploy, setup-predeploy's ServiceAccount, Role and RoleBinding)
@@ -479,34 +481,63 @@ require_minikube_calico() {
   kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout status daemonset calico-node --timeout=5m > /dev/null 2>&1 \
     || { log_error "Calico did not become ready, check 'kubectl --context $KUBE_CONTEXT -n kube-system get pods'"; exit 1; }
 
-  # Calico's network plugin authenticates with a token that calico-node writes on the node. minikube can let it expire
-  # without renewing it (e.g. after the laptop sleeps): calico-node still looks ready, but new pods stay in
-  # ContainerCreating ("connection is unauthorized"). restarting calico-node writes a new token
+  # Calico's network plugin authenticates with a token that calico-node writes on the node, valid for 24 hours. minikube's
+  # Calico never renews it (spec 0016, Task 5): once it expires, calico-node still looks ready, but pods can't start or
+  # stop ("connection is unauthorized"). restarting calico-node writes a new one, so it's restarted when the token is
+  # refused or has less than CALICO_TOKEN_MIN_HOURS left, so a deploy always has at least that long
   calico_cni_token_status
   case $? in
     0) ;;
-    1)
-      log_info "Calico's network plugin token has expired, so new pods would get no network. restarting Calico"
+    1|3)
+      if [[ $CALICO_TOKEN_STATE == refused ]]; then
+        log_info "Calico's network plugin token has expired, so new pods would get no network. restarting Calico"
+      else
+        log_info "Calico's network plugin token expires in under $CALICO_TOKEN_MIN_HOURS hours and isn't renewed. restarting Calico for a new one"
+      fi
       { kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout restart daemonset calico-node > /dev/null 2>&1 \
           && kubectl --context "$KUBE_CONTEXT" --namespace kube-system rollout status daemonset calico-node --timeout=5m > /dev/null 2>&1; } \
         || { log_error "failed to restart Calico, check 'kubectl --context $KUBE_CONTEXT -n kube-system get pods'"; exit 1; }
       calico_cni_token_status \
-        || { log_error "Calico's network plugin token is still refused after restarting Calico, so new pods won't start. check 'kubectl --context $KUBE_CONTEXT -n kube-system logs daemonset/calico-node'"; exit 1; }
+        || { log_error "Calico's network plugin token is still refused (or about to expire) after restarting Calico, so pods may not start. check 'kubectl --context $KUBE_CONTEXT -n kube-system logs daemonset/calico-node'"; exit 1; }
       ;;
     *) log_warn "couldn't check Calico's network plugin token. if new pods stay in ContainerCreating, see 'Troubleshooting' in deploy/helm/README.md" ;;
   esac
 }
 
+# how long Calico's network plugin token must still be valid at a deploy (it lasts 24 hours, and isn't renewed)
+CALICO_TOKEN_MIN_HOURS=12
+
 # whether the API server still accepts the token Calico's network plugin uses (from its kubeconfig on the minikube node),
-# by a TokenReview. returns 0 if accepted, 1 if refused, 2 if it couldn't tell. the token is never printed
+# by a TokenReview, and for how long (its exp). returns 0 if accepted with at least CALICO_TOKEN_MIN_HOURS left, 1 if
+# refused, 3 if accepted but expiring sooner (CALICO_TOKEN_STATE says which), 2 if it couldn't tell. the token is never
+# printed
 calico_cni_token_status() {
-  local token review
+  local token review seconds_left
+  CALICO_TOKEN_STATE=unknown
   token=$(minikube ssh -- sudo cat /etc/cni/net.d/calico-kubeconfig 2>/dev/null | tr -d '\r' | sed -n 's/^ *token: *//p' | tr -d '"')
   [[ -n "$token" ]] || return 2
   review=$(printf '{"apiVersion":"authentication.k8s.io/v1","kind":"TokenReview","spec":{"token":"%s"}}' "$token" \
     | kubectl --context "$KUBE_CONTEXT" create --raw /apis/authentication.k8s.io/v1/tokenreviews -f - 2>/dev/null) || return 2
-  [[ "$review" == *'"authenticated":true'* ]] && return 0
-  return 1
+  if [[ "$review" != *'"authenticated":true'* ]]; then
+    CALICO_TOKEN_STATE=refused
+    return 1
+  fi
+  seconds_left=$(jwt_seconds_left "$token")
+  if [[ -n "$seconds_left" ]] && (( seconds_left < CALICO_TOKEN_MIN_HOURS * 3600 )); then
+    CALICO_TOKEN_STATE=expiring
+    return 3
+  fi
+  CALICO_TOKEN_STATE=valid
+  return 0
+}
+
+# seconds until a JWT expires (its payload's exp), or nothing if it can't be read. reads only exp
+jwt_seconds_left() {
+  local payload=${1#*.} exp
+  payload=$(printf '%s' "${payload%%.*}" | tr '_-' '/+')
+  while (( ${#payload} % 4 )); do payload+="="; done
+  exp=$(printf '%s' "$payload" | base64 -d 2>/dev/null | sed -n 's/.*"exp":\([0-9][0-9]*\).*/\1/p')
+  [[ -n "$exp" ]] && echo $(( exp - $(date +%s) ))
 }
 
 use_minikube_context() {
@@ -624,6 +655,13 @@ apply_k8s_secrets() {
   create_k8s_secret_if_missing generic refcloud-compute-s3-funnel \
     --from-literal=access-key-id=funnel \
     --from-literal=secret-access-key="$(random_secret)"
+
+  # the journey tests' account (spec 0016; deploy/helm/charts/app/templates/tests/journey-tests.yaml): a made-up
+  # address, since no email is sent locally, and a random password. local only: on staging and production the operator
+  # creates it, with the team's test mailbox. created once; --reset deletes it
+  create_k8s_secret_if_missing generic refcloud-journey-tests \
+    --from-literal=email=journey@example.org \
+    --from-literal=password="$(random_secret)"
 }
 
 # the setup Jobs, and what a failed setup-predeploy leaves: hooks, which uninstalling the release doesn't remove

@@ -33,6 +33,7 @@ jobs:
               - 'apps/**/Dockerfile'
               - 'compute/images/**'
               - 'deploy/helm/setup/**'
+              - 'tests/journeys/Dockerfile'
               - '.hadolint.yaml'
               - '.trivyignore'
               - 'scripts/refcloud-static-analysis-deploy-local.sh'

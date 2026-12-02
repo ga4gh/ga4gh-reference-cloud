@@ -37,8 +37,14 @@ All tools are pinned (`package-lock.json`, and the semgrep version in `package.j
 
 ### Testing
 
-* TBD: Run all tests
-* TBD: Run specific test file
+Tests run in CI on every pull request that changes the UI (`.github/workflows/test-researcher-ui.yml`, required check `Test (researcher-ui)`), followed by the production build (`next build`). `./scripts/refcloud-test.sh researcher-ui` runs the same from the repo root.
+
+* Run all tests (Vitest): `npm test`. With coverage (reported, no threshold): `npm run test:coverage` (report in `coverage/`).
+* Run specific tests: `npx vitest run utils/passportVisa.test.ts`, or by name: `npx vitest run -t assertionStatus`. Watch mode: `npx vitest`.
+* Tests sit next to the code they test, as `*.test.ts(x)`. Config: `vitest.config.mts` (the `@/` import alias, Node environment). ESLint ignores the generated `coverage/`.
+* Component tests start with `// @vitest-environment jsdom` and use React Testing Library (`@testing-library/react`, `user-event`), calling `cleanup()` after each test. They replace the page's surroundings with `vi.mock`: `AppLayout`, `useEnv`, `usePassportToken` and `next/link` (see `WorkflowRunsClient.test.tsx`). jsdom has no `<dialog>` `showModal`/`close`: the test adds them (`CancelRunButton.test.tsx`).
+* API routes are tested through their handlers (`app/api/ga4gh/proxyRoutes.test.ts`): `next/headers` mocked for the passport cookie, `fetch` stubbed as core-api, `NextRequest` and a `params` promise as Next passes them.
+* A test that pins a fixed bug says so in a comment (what used to happen, and the spec).
 
 ## Things to Note:
 

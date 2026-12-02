@@ -1,0 +1,29 @@
+{
+  "name": "refcloud-journey-tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Journey tests: drive a live refcloud as researchers and an admin (spec 0016)",
+  "scripts": {
+    "test": "playwright test",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "audit:deps": "npm audit --audit-level=high",
+    "semgrep": "uvx semgrep@1.184.0 scan --metrics=off --error --config p/nodejs --config p/typescript $(find src journeys -name '*.ts') playwright.config.ts eslint.config.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-playwright": "2.12.2",
+    "prettier": "3.10.1",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.73.0"
+  },
+  "dependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

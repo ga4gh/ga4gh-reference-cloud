@@ -2,6 +2,7 @@ package org.ga4gh.refcloud.api.compute.storage;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertThrows;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -12,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -318,5 +320,70 @@ public class S3RunStorageTest {
 
         assertEquals(parsed, new S3Location("refcloud-compute", "ref/runs/r1/inputs/obj1/x.bai"));
         assertEquals(Map.copyOf(s3.objects).size(), 1);
+    }
+
+    // ---- the sweep of deleted runs' files (spec 0016)
+
+    private void putAt(String key, Instant modified) {
+        put(key, "x");
+        s3.modified.put("refcloud-compute/" + key, modified);
+    }
+
+    @Test
+    public void runsAreListedWithTheirNewestObject() {
+        Instant old = Instant.parse("2026-11-01T00:00:00Z");
+        Instant newer = Instant.parse("2026-11-02T00:00:00Z");
+        putAt("ref/runs/r1/outputs/a.txt", old);
+        putAt("ref/runs/r1/engine/nextflow.log", newer);
+        putAt("ref/runs/r1/work/x/.command.sh", old);
+        putAt("ref/runs/r2/outputs/b.txt", old);
+        putAt("ref/runs/stray-object", old); // not inside a run's prefix
+        putAt("ref/health/probe-1", old); // not a run
+        putAt("other/runs/r3/x", old); // another prefix
+
+        // listed in pages of 2 by the fake, so paging is exercised
+        assertEquals(
+                storage.listRuns(),
+                List.of(
+                        new StoredRun("s3://refcloud-compute/ref/runs/r1", newer),
+                        new StoredRun("s3://refcloud-compute/ref/runs/r2", old)));
+    }
+
+    @Test
+    public void anUndatedObjectCountsAsJustModified() {
+        put("ref/runs/r1/x", "x"); // no modification time
+        Instant before = Instant.now();
+        StoredRun run = storage.listRuns().get(0);
+        assertFalse(run.lastModified().isBefore(before));
+    }
+
+    @Test
+    public void listedLocationsMatchAllocatedOnes() {
+        putAt("ref/runs/r1/x", Instant.EPOCH);
+        assertEquals(storage.listRuns().get(0).location(), storage.allocate("r1"));
+    }
+
+    @Test
+    public void deletingARunTakesOnlyItsOwnPrefix() {
+        put("ref/runs/r1/outputs/a.txt", "x");
+        put("ref/runs/r1/engine/nextflow.log", "x");
+        put("ref/runs/r10/outputs/b.txt", "x");
+
+        storage.deleteRun("s3://refcloud-compute/ref/runs/r1");
+
+        assertEquals(s3.objects.keySet(), java.util.Set.of("refcloud-compute/ref/runs/r10/outputs/b.txt"));
+    }
+
+    @Test
+    public void onlyThisStoragesRunsCanBeDeleted() {
+        for (String location : List.of(
+                "s3://other-bucket/ref/runs/r1",
+                "s3://refcloud-compute/elsewhere/runs/r1",
+                "s3://refcloud-compute/ref/runs/",
+                "s3://refcloud-compute/ref/runs/r1/outputs",
+                "s3://refcloud-compute/ref/runs/..",
+                "s3://refcloud-compute/ref/health")) {
+            assertThrows(IllegalArgumentException.class, () -> storage.deleteRun(location));
+        }
     }
 }

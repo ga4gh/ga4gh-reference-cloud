@@ -110,14 +110,19 @@ check_trivy_config() {
   trivy config --quiet --exit-code 1 --severity HIGH,CRITICAL --helm-set image.tag="${IMAGE_TAG}" \
     --helm-values "${AWS_VALUES}" --ignorefile /helm/.trivyignore.yaml . || failed=1
 
-  # the rendered manifests are one file, so path-scoped ignores can't apply: this scan covers only the helm
-  # hook resources (the migration Jobs), which the chart scan above skips
-  log_info "scanning the rendered helm hook Jobs for security misconfigurations (trivy config, HIGH/CRITICAL)"
+  # the chart scan above skips helm hooks (the migration and setup Jobs, the journey tests' test hooks), so they're
+  # rendered and scanned here, each written to a file named after its template (helm's `# Source:` comments), so the
+  # chart's path-scoped ignores apply to them too
+  log_info "scanning the rendered helm hooks for security misconfigurations (trivy config, HIGH/CRITICAL)"
   rendered=$(render) || { log_error "helm template failed"; return 1; }
-  printf '%s\n' "${rendered}" | hook_jobs | docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache -v "${TRIVY_CACHE_DIR}:/cache" \
-    --entrypoint sh "${TRIVY_IMAGE}" -c \
-    'mkdir -p /tmp/hooks && cat > /tmp/hooks/jobs.yaml && trivy config --quiet --exit-code 1 --severity HIGH,CRITICAL /tmp/hooks' \
+  local hooks
+  hooks=$(mktemp -d)
+  printf '%s\n' "${rendered}" | write_hooks "${hooks}"
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache -v "${TRIVY_CACHE_DIR}:/cache" \
+    -v "${hooks}:/hooks:ro" -v "${PWD}/${HELM_DIR}:/helm:ro" "${TRIVY_IMAGE}" \
+    config --quiet --exit-code 1 --severity HIGH,CRITICAL --ignorefile /helm/.trivyignore.yaml /hooks \
     || failed=1
+  rm -rf "${hooks}"
   return "${failed}"
 }
 
@@ -126,13 +131,24 @@ check_shellcheck() {
   docker run --rm -v "${PWD}/${SETUP_DIR}:/setup:ro" "${SHELLCHECK_IMAGE}" /setup/refcloud-setup
 }
 
-# prints only the rendered documents that are helm hooks
-hook_jobs() {
-  # documents start at `---` lines (helm template emits one before each); portable across awk implementations
-  awk '
-    /^---/ { if (doc ~ /helm\.sh\/hook/) printf "%s", doc; doc = $0 "\n"; next }
+# writes the rendered documents that are helm hooks into directory $1, each under its template's path in the chart
+# (e.g. templates/tests/journey-tests.yaml, from helm's "# Source: app/templates/..." comment), so trivy's path-scoped
+# ignores match them. documents start at `---` lines (helm template emits one before each); portable awk
+write_hooks() {
+  awk -v dir="$1" '
+    function emit(   file, parent) {
+      if (doc !~ /helm\.sh\/hook/ || source == "") return
+      file = dir "/" source
+      parent = file
+      sub(/\/[^\/]*$/, "", parent)
+      system("mkdir -p \"" parent "\"")
+      printf "---\n%s", doc >> file
+      close(file)
+    }
+    /^---/ { emit(); doc = ""; source = ""; next }
+    /^# Source: / { source = substr($0, 11); sub(/^[^\/]*\//, "", source) }
     { doc = doc $0 "\n" }
-    END { if (doc ~ /helm\.sh\/hook/) printf "%s", doc }
+    END { emit() }
   '
 }
 

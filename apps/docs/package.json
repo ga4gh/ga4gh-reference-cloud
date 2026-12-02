@@ -68,6 +68,7 @@
     "serialize-javascript": "^7.1.4",
     "openapi-to-postmanv2": {
       "js-yaml": "4.3.2"
-    }
+    },
+    "websocket-driver": "0.8.0"
   }
 }

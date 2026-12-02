@@ -90,6 +90,35 @@ Researchers request access to a controlled resource (e.g. a dataset) through the
 
 Users are identified by their user ID (the `sub` of their token, which is their Kratos identity ID). `list-requests` also shows each requester's email and name, looked up in Kratos's admin API (`KRATOS_ADMIN_URL`). If Kratos can't be reached, or an account no longer exists, the user is shown as `unknown` with a warning, and the list still works. The commands that change a request's status take the user ID. A transition that doesn't apply to a request's current status (e.g. revoking a request that was never approved) is refused with an explanation, and nothing changes.
 
+### User Commands
+
+| Command | Example | Explanation |
+|-|-|-|
+| `delete` | `uv run refcloud user delete --email {email}` or `-u {user_id}` | Deletes a researcher and as much of their data as possible (asks first; `-y` skips it). |
+
+`user delete` finds the user by their login email (in Kratos, ignoring case) or by user ID, and refuses while they have a workflow run that hasn't finished (admins can't cancel a researcher's runs, so it waits for them to end). Then it deletes, in order:
+
+1. their rows in the refcloud's database, in one transaction: access requests, workflow runs and their tasks, saved Data Connect searches;
+2. their Hydra login and consent sessions (`HYDRA_ADMIN_URL`);
+3. their Kratos identity (`KRATOS_ADMIN_URL`), last, so an interrupted delete can be rerun by email.
+
+It stops at the first failure and says what's done; running it again is always safe. No such user is an error, unless `--if-exists` is given. core-api deletes the runs' files from run storage within a couple of hours, once their rows are gone. Funnel's records of the runs' tasks stay (its API can't delete them).
+
+## Tests
+
+Unit tests and integration tests (pytest) run in CI on every pull request that changes the admin CLI. Run them locally before opening a PR:
+
+| Task | Command |
+|-|-|
+| Unit tests | `uv run pytest` |
+| With coverage (reported, with no threshold; report in `htmlcov/`) | `uv run pytest --cov --cov-report=term --cov-report=html` |
+| One file, or tests by name | `uv run pytest tests/test_cli_smoke.py`, `uv run pytest -k curated` |
+| Integration tests (need Docker) | `uv run pytest -m integration` |
+
+The unit tests never touch a real database or Kratos. The integration tests (`tests/integration/`) run the commands against throwaway services in Docker (Testcontainers): Postgres migrated with core-api's changelog by the Liquibase image, and Kratos and Hydra in memory with the local configs (`deploy/local/ory/`). They never use the local refcloud's database or Ory, so they're safe while it runs. Plain `uv run pytest` leaves them out.
+
+From the repo root, `./scripts/refcloud-test.sh` runs every app's tests (`--unit` skips the integration tests).
+
 ## Static Analysis
 
 Formatting, linting (including security rules), type checks, and a dependency vulnerability audit run in CI on every pull request that changes `apps/admin-cli/`, and weekly. The Python tools are pinned in the `dev` dependency group, so `uv sync` installs the same versions CI uses; the audit runs Trivy from a pinned Docker image, so it needs only Docker. Run them locally before opening a PR:
@@ -117,4 +146,5 @@ Configure the CLI via the following environment variables:
 | `POSTGRES_USER` | PostgreSQL user name | `refcloudapi` |
 | `POSTGRES_PASSWORD` | PostgreSQL user password | `secret` |
 | `REFCLOUD_COMPUTE_CONNECTIONS_FILE` | Compute connections file, shared with core-api | `../../deploy/local/compute/connections.yml` |
-| `KRATOS_ADMIN_URL` | Kratos's admin API, where `visa list-requests` looks up requesters' emails and names (`http` or `https`, never through a proxy; `http://kratos:4434` in the helm chart) | `http://127.0.0.1:4434` |
+| `KRATOS_ADMIN_URL` | Kratos's admin API, where `visa list-requests` looks up requesters' emails and names and `user delete` deletes identities (`http` or `https`, never through a proxy; `http://kratos:4434` in the helm chart) | `http://127.0.0.1:4434` |
+| `HYDRA_ADMIN_URL` | Hydra's admin API, where `user delete` revokes the user's sessions (`http` or `https`, never through a proxy; `http://hydra:4445` in the helm chart) | `http://127.0.0.1:4445` |

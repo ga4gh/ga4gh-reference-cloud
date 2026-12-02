@@ -37,5 +37,6 @@ All tools are pinned (`package-lock.json`, and the semgrep version in `package.j
 
 ### Testing
 
-* TBD: Run all tests
-* TBD: Run specific test file
+The site has no unit tests: its production build is the test, in CI on every pull request that changes the docs (`.github/workflows/test-docs.yml`, required check `Test (docs)`). `./scripts/refcloud-test.sh docs` runs the same from the repo root.
+
+* Run it: `npm run build`. It fails on a broken link (`onBrokenLinks: "throw"` in `docusaurus.config.ts`); broken anchors only warn. It also regenerates the API reference from `openapi/`.

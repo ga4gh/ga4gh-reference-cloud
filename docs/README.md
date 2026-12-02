@@ -11,3 +11,4 @@
 
 * [Design Document](./DESIGN.md)
 * [Architectural Decision Record (ADR)](./ADR.md)
+* [Testing Guide](./TESTING.md)

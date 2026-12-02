@@ -13,6 +13,19 @@ To run the researcher UI by itself, see below.
 * Install dependencies: `npm install`
 * Run local dev server: `npm run dev`
 
+## Tests
+
+Unit tests (Vitest) and the production build (`next build`) run in CI on every pull request that changes the UI. Run them locally before opening a PR:
+
+| Task | Command |
+|-|-|
+| All tests | `npm test` |
+| With coverage (reported, with no threshold; report in `coverage/`) | `npm run test:coverage` |
+| One file, or watch mode | `npx vitest run utils/passportVisa.test.ts`, `npx vitest` |
+| The production build | `npm run build` |
+
+From the repo root, `./scripts/refcloud-test.sh` runs every app's tests.
+
 ## Static Analysis
 
 Static analysis runs in CI on every pull request that changes `apps/researcher-ui/`, and weekly so that new dependency advisories surface. All tools are pinned, so local runs match CI. Run the checks locally before opening a PR:

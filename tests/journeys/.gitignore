@@ -1,0 +1,5 @@
+node_modules/
+# Playwright's output: results, traces and screenshots of failures, and the HTML report
+test-results/
+playwright-report/
+blob-report/

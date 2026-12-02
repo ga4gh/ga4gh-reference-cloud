@@ -6,7 +6,8 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-// workflow runs (Task 7). pollInterval is also read by @Scheduled in ComputeRunService
+// workflow runs (Task 7). pollInterval is also read by @Scheduled in ComputeRunService, and orphanSweepInterval by
+// @Scheduled in OrphanedRunFilesSweeper
 @Validated
 @ConfigurationProperties(prefix = "ga4gh.refcloud.compute.runs")
 public record ComputeRunConfig(
@@ -18,7 +19,12 @@ public record ComputeRunConfig(
         // after a cancel, how long an engine has to stop its tasks and exit before it is killed
         @NotNull Duration cancelGracePeriod,
         // how long a launch may take to report the engine's pid
-        @NotNull Duration launchTimeout) {
+        @NotNull Duration launchTimeout,
+        // how often run storage is swept for the files of runs whose compute_run row is gone (spec 0016)
+        @NotNull Duration orphanSweepInterval,
+        // how long a run's files must have been unchanged before the sweep deletes them: WES allocates a run's
+        // directory just before inserting its row, so a run being submitted is never swept
+        @NotNull Duration orphanGracePeriod) {
 
     // how long past a run's max duration and cancel grace period its engine may still be running, as a backstop in case
     // core-api is down to stop it: a Kubernetes Job's deadline, and how long the run's storage credentials last

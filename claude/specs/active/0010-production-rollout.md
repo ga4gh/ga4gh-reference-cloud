@@ -48,6 +48,7 @@ Bring production (https://refcloud.ga4gh.org, on EKS Auto Mode) up to date in **
     * the chart: the compute namespace's name as a value; Funnel on AWS (Pod Identity, no keys); workers that reserve their executors' CPU and memory; policies that work under EKS's policy agent;
     * the demo script works against any deployment (`REFCLOUD_DEMO_BASE_URL`), and tries `nextflow-aws-us-east-2`;
   * the researcher UI's My Runs page;
+  * the testing framework ([spec 0016](0016-add-testing-framework.md)): `refcloud user delete` in the admin CLI, which also revokes the user's Hydra sessions, so Hydra's network policy now admits the admin CLI pod on its admin port, as Kratos's does (no values change); core-api's hourly sweep of run files whose rows are gone; and the journey tests, run during the rollout;
   * the admin CLI ([spec 0015](../archive/0015-improve-admin-cli.md)): `dataset curated list|init|onboard` replace `dataset init` and `dataset onboard`, and `visa list-requests` shows each requester's email and name from Kratos's admin API. The chart sets the admin CLI's `KRATOS_ADMIN_URL`, and Kratos's network policy now admits the admin CLI pod on the admin port (no values change);
   * the docs update.
 
@@ -103,7 +104,7 @@ In the private values repo, write production's values as staging's (staging):
 * **`networkPolicy.ingressFrom`: required on AWS.** Without it the chart fails to render. Set it to the VPC's public subnets, where the internet-facing ALB sits, not the whole VPC: pods get VPC addresses, so the whole VPC would let every pod in the cluster in (staging).
 * **Service-info:** one shared `ga4gh.referenceCloud.serviceInfo` block (`idSuffix`, `environmentName`, `environment`, `organization`, `contactUrl`, `documentationUrl`), for every service. The chart refuses the old per-service `drs.serviceInfo`, `serviceRegistry.serviceInfo` and `compute.serviceInfo`, which production's values still have (staging).
 * Drop `replicaCount`, `livenessProbe` and `readinessProbe`, which the chart doesn't read.
-* **Secrets:** the setup Jobs check and create the chart's Secrets on every deploy (spec 0013, Task 2). The first deploy also needs `refcloud-db-bootstrap` (Task 4).
+* **Secrets:** the setup Jobs check and create the chart's Secrets on every deploy (spec 0013, Task 2). The first deploy also needs `refcloud-db-bootstrap` (Task 4). **And by hand, once, for the journey tests:** `refcloud-journey-tests` (keys `email`, `password`: the team's test mailbox, never committed, and its refcloud password), which only `helm test` reads and which the setup Jobs never create (spec 0016; `deploy/helm/README.md`, Journey tests on AWS). Create it in production's namespace before running the journeys.
 * **Compute** (if it ships): the same block as staging's (spec 0013, Task 8), with production's own values from the infra repo's `terraform output compute` (production's entry):
   * `ga4gh.referenceCloud.compute.namespace`: production's compute namespace, as the Terraform's `compute_environments` names it (its Pod Identity association names it);
   * `storageClass: ebs-gp3`;
@@ -179,26 +180,35 @@ In the private values repo, write production's values as staging's (staging):
 
   2. **re-onboard both datasets,** so they get Data Connect tables and appear on the Explore Data page: `refcloud dataset reset -d <id> --yes`, then `refcloud dataset curated onboard -d <id>` (spec 0015 renamed it), in the admin CLI pod, for `aws_opendata_registry_1000_genomes` and `ga4gh_refget_sequences_v2_conformance`. Onboarding is slow: run it in the pod with `nohup`, logging to `/tmp`. `refcloud dataset curated list` then shows both as `onboarded`.
 * **Remove the helper pod** once the dataset steps are done: the admin CLI pod replaces it (spec 0013, Task 3, decision 3).
-* **End to end, in a browser:**
-  * register a new account (one screen);
-  * log in;
-  * open View Passport Token;
-  * request access to a dataset, find the request with `kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests` (it shows your email and name: the admin CLI reaches Kratos's admin API), and approve it with `kubectl exec deploy/refcloud-admin-cli -- refcloud visa approve ...`;
-  * use DRS with the token;
-  * on the Explore Data page, both datasets and the platform table load.
 * **Deployment checks:**
   * every pod is ready and stays ready;
   * `kubectl get svc` shows only ClusterIP Services;
   * `kubectl get networkpolicy` lists the refcloud's policies;
   * from a throwaway pod, the Kratos and Hydra admin APIs time out (`deploy/helm/README.md`, Network Policies). Only the admin CLI pod reaches Kratos's;
   * the service registry lists every service, with health, each with production's ID suffix, environment name and the release tag as version.
-* **Compute** (if it ships), as staging did (spec 0013, Task 8; the commands are in `deploy/helm/README.md`, Compute on AWS):
-  1. register and enable `nextflow-aws-us-east-2`, "Nextflow on AWS (us-east-2)", on the connection `nextflow-funnel-kubernetes-aws`, with a monthly cap of 10 core-hours per researcher and `drs-checksum` on its allowlist; its WES service-info reports it healthy;
-  2. approve a test account's visas (the platform and 1000 Genomes);
-  3. run the demo: `REFCLOUD_DEMO_BASE_URL=https://refcloud.ga4gh.org ./scripts/refcloud-compute-demo.sh <token>`. A run's first task waits a minute or so for compute nodes;
-  4. its outputs download through WES; its files are under its own prefix in production's bucket;
-  5. the compute nodes come and go (`kubectl get nodes -l refcloud.ga4gh.org/compute=prod`: none some 10 minutes after the last run), tagged `Project=reference-cloud` and `Component=compute`;
-  6. the kill switch: `refcloud compute-platform disable` hides the platform (its WES service-info `404`); enable it again.
+* **Compute** (if it ships): register the platform as staging did (spec 0013, Task 8; the commands are in `deploy/helm/README.md`, Compute on AWS). Register and enable `nextflow-aws-us-east-2`, "Nextflow on AWS (us-east-2)", on the connection `nextflow-funnel-kubernetes-aws`, with a monthly cap of 10 core-hours per researcher and `drs-checksum` on its allowlist. Its WES service-info should report it healthy.
+* **The journey tests** (spec 0016), once the datasets are re-onboarded and the compute platform is enabled. They need both: they use 1000 Genomes by its new ID, and the compute journey is skipped (saying so) without a healthy platform that allowlists `drs-checksum`. Create the Secret `refcloud-journey-tests` first, once (Task 3), then:
+
+  ```sh
+  helm --kube-context <prod context> -n <prod namespace> test <prod release> --logs --timeout 20m
+  ```
+
+  Both journeys should pass: data access, and compute on `nextflow-aws-us-east-2` (on staging, 2.0 min, of about 3 in all). Between them, they cover what this task checked by hand before:
+  * registering, logging in and out, and the passport;
+  * requesting access, and the admin approving, denying and revoking it through the admin CLI (which shows its requesters' names, so it reaches Kratos's admin API);
+  * DRS, Data Connect, refget and the service registry, with and without a passport;
+  * a run of `drs-checksum` through WES, followed on its page, its report downloaded and checked against DRS, and a second run cancelled.
+
+  The test users are deleted at the end. **If a journey fails:**
+  1. read the report (`kubectl logs refcloud-journey-tests`): each failure names its step. Screenshots stay in the finished pod, so the log is all there is;
+  2. check no test user was left: `kubectl exec deploy/refcloud-admin-cli -- refcloud user delete --email <the account> --if-exists -y`, for the account and its `+denied` plus-address ("nothing to delete" when the cleanup worked);
+  3. run `helm test` once more, in case it was transient (e.g. compute nodes still starting);
+  4. if it fails again, it's a real problem. Find which part of the deployment the failing step reached, and decide whether to fix forward or roll back (the rollback plan, Task 4).
+* **By hand, what the journeys don't check:**
+  * on the Explore Data page, both datasets and the platform table load;
+  * the compute run's files were under its own prefix in production's bucket. Check soon after the journeys: core-api's sweep deletes them about an hour after the test user is deleted;
+  * the compute nodes come and go (`kubectl get nodes -l refcloud.ga4gh.org/compute=prod`: none some 10 minutes after the last run), tagged `Project=reference-cloud` and `Component=compute`;
+  * the kill switch: `refcloud compute-platform disable` hides the platform (its WES service-info `404`); enable it again.
 * **Docs:** the docs site says compute is available in production (today it says local only), and describes the production platform.
 
 **Decisions (Task 6):**

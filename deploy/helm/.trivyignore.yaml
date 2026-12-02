@@ -15,3 +15,11 @@ misconfigurations:
     paths:
       - "templates/apps/funnel/config-map.yaml"
     statement: Funnel's config holds no secrets; the match is the automountServiceAccountToken field in its executor Job template
+  # the journey tests' Role (spec 0016, decision 14): the suite runs the admin's steps with `kubectl exec
+  # deploy/refcloud-admin-cli`, and Kubernetes can't limit exec to a Deployment's pod (its name is generated). The Role
+  # is a test hook, existing only while `helm test` runs (deleted after it, passed or failed), and only someone who can
+  # already run helm against the cluster can start it
+  - id: KSV-0053
+    paths:
+      - "templates/tests/journey-tests.yaml"
+    statement: The journey tests' Role needs pods/exec for the admin CLI; it exists only while helm test runs

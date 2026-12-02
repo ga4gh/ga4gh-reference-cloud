@@ -1,0 +1,4 @@
+# prettier formats code only. node_modules and .gitignore'd paths are ignored by default
+package-lock.json
+# markdown follows the repo-wide docs style (* bullets), not prettier's
+*.md

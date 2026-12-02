@@ -83,6 +83,10 @@ def parse_limits(raw_limits, allow_none):
             value = parse(raw)
         except ValueError, InvalidOperation:
             fail(f"--{option} must be a {'whole number' if parse is int else 'number'} (got {raw})")
+        # Decimal parses NaN and Infinity too: NaN can't even be compared with zero (InvalidOperation), and an
+        # infinite limit isn't one
+        if isinstance(value, Decimal) and not value.is_finite():
+            fail(f"--{option} must be a number (got {raw})")
         if value <= 0:
             fail(f"--{option} must be greater than zero (got {raw})")
         values[column] = value

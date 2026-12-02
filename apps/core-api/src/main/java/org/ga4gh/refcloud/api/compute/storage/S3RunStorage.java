@@ -7,10 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
@@ -422,6 +425,48 @@ public class S3RunStorage implements RunStorage {
             }
             throw exception;
         }
+    }
+
+    // every run under <prefix>runs/, and its newest object's modification time. an object with no time counts as just
+    // modified, so it's never swept before it can be dated
+    @Override
+    public List<StoredRun> listRuns() {
+        String runs = settings.prefix() + "runs/";
+        Map<String, Instant> newest = new TreeMap<>();
+        ListObjectsV2Request request = ListObjectsV2Request.builder()
+                .bucket(settings.bucket())
+                .prefix(runs)
+                .build();
+        Instant now = Instant.now();
+        for (S3Object object : client().listObjectsV2Paginator(request).contents()) {
+            String rest = object.key().substring(runs.length());
+            int slash = rest.indexOf('/');
+            if (slash <= 0) {
+                continue; // not inside a run's prefix (e.g. an object named runs/x)
+            }
+            Instant modified = object.lastModified() == null ? now : object.lastModified();
+            newest.merge(rest.substring(0, slash), modified, (a, b) -> a.isAfter(b) ? a : b);
+        }
+        List<StoredRun> stored = new ArrayList<>();
+        newest.forEach((runId, modified) -> stored.add(new StoredRun(allocate(runId), modified)));
+        return stored;
+    }
+
+    // everything under the run's prefix, with its trailing slash, so runs/r1 never takes runs/r10 with it
+    @Override
+    public void deleteRun(String location) {
+        S3Location run = run(location);
+        String runs = settings.prefix() + "runs/";
+        String runId = run.key().startsWith(runs) ? run.key().substring(runs.length()) : "";
+        if (!run.bucket().equals(settings.bucket())
+                || runId.isEmpty()
+                || runId.contains("/")
+                || runId.equals(".")
+                || runId.equals("..")) {
+            throw new IllegalArgumentException(
+                    "run location " + location + " isn't a run in " + new S3Location(settings.bucket(), runs));
+        }
+        deletePrefix(new S3Location(run.bucket(), run.key() + "/"));
     }
 
     private void deletePrefix(S3Location prefix) {

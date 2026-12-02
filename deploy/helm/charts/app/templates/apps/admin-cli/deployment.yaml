@@ -1,5 +1,5 @@
 # Long-running admin CLI pod. It has no Service: it only makes outbound
-# connections (Postgres, public S3, Kratos's admin API). Run commands with:
+# connections (Postgres, public S3, Kratos's and Hydra's admin APIs). Run commands with:
 #   kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
 apiVersion: apps/v1
 kind: Deployment
@@ -68,4 +68,8 @@ spec:
             # Kratos's network policy accepts this pod on the admin port
             - name: KRATOS_ADMIN_URL
               value: http://kratos:4434
+            # Hydra's admin API, in the cluster: user delete revokes the user's sessions. Hydra's network policy
+            # accepts this pod on the admin port
+            - name: HYDRA_ADMIN_URL
+              value: http://hydra:4445
       {{- include "refcloud.imagePullSecrets" . | nindent 6 }}

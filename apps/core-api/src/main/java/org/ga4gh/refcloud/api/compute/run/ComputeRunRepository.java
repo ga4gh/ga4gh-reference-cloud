@@ -12,6 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ComputeRunRepository extends JpaRepository<ComputeRun, String> {
 
+    // whether a run still has these files (OrphanedRunFilesSweeper)
+    boolean existsByRunDirectory(String runDirectory);
+
     // the run a run-scoped token belongs to, if the run is active
     Optional<ComputeRun> findByTokenHashAndStateIn(String tokenHash, Collection<String> states);
 

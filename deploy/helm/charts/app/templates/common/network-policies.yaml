@@ -9,9 +9,10 @@ isn't restricted.
   refcloud-api :8080          the ingress, refcloud-ui, kratos (registration webhook), and when compute is on the
                               Nextflow Jobs in the compute namespace (its TES API, through the engine callback URL)
   kratos :4433 (public)       the ingress, refcloud-ui, refcloud-api
-  kratos :4434 (admin)        refcloud-admin-cli (visa list-requests looks up who asked)
+  kratos :4434 (admin)        refcloud-admin-cli (visa list-requests looks up who asked; user delete deletes identities)
   hydra :4444 (public)        the ingress, refcloud-ui, refcloud-api (signing keys)
-  hydra :4445 (admin)         refcloud-ui (login and consent), the setup-postdeploy Job (the OAuth client)
+  hydra :4445 (admin)         refcloud-ui (login and consent), the setup-postdeploy Job (the OAuth client),
+                              refcloud-admin-cli (user delete revokes the user's sessions)
   refcloud-admin-cli          nothing
   rustfs :9000 (local only)   refcloud-api, the rustfs-setup Job, and in the compute namespace the Nextflow Jobs and
                               Funnel's workers (run storage, spec 0012)
@@ -147,8 +148,9 @@ spec:
       ports:
         - protocol: TCP
           port: 4444
-    # admin API: login and consent acceptance, from the researcher UI's server, and the researcher UI's OAuth client,
-    # from the setup-postdeploy Job (templates/apps/setup/postdeploy.yaml)
+    # admin API: login and consent acceptance, from the researcher UI's server; the researcher UI's OAuth client,
+    # from the setup-postdeploy Job (templates/apps/setup/postdeploy.yaml); and revoking a deleted user's sessions,
+    # from the admin CLI (refcloud user delete)
     - from:
         - podSelector:
             matchLabels:
@@ -156,6 +158,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: setup-postdeploy
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: refcloud-admin-cli
       ports:
         - protocol: TCP
           port: 4445
