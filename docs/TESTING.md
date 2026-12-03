@@ -1,6 +1,6 @@
 # GA4GH Reference Cloud: Testing
 
-The refcloud is tested in three layers ([spec 0016](../claude/specs/active/0016-add-testing-framework.md)):
+The refcloud is tested in three layers - **Unit**, **Integration**, and **Journey**.
 
 | Layer | What it checks | Where | When it runs |
 |-|-|-|-|
@@ -12,9 +12,9 @@ The docs site has no tests of its own: its production build fails on a broken li
 
 ## Which layer a test belongs in
 
-* **Unit:** a function's logic, a rule's edge cases, a refusal and its message, a component's rendering. Most tests belong here: they're fast and need nothing running.
+* **Unit:** function logic, edge cases, messages, component renders, etc.
 * **Integration:** whatever depends on a real service's behaviour. Examples are SQL against the real schema (constraints, cascades, enums, keyset paging), core-api's security chains and a request's whole path through core-api, and the admin CLI's calls to Kratos's and Hydra's admin APIs.
-* **Journey:** what a researcher or an admin does across apps, and how a deployment is wired up: the ingress, TLS, Ory's flows, the admin CLI's access, compute. A journey runs against a real deployment, so add one only for something the other layers can't reach.
+* **Journey:** what a researcher or an admin does across apps, and how a deployment is wired up: the ingress, TLS, Ory's flows, the admin CLI's access, compute. A journey runs against a real deployment.
 
 ## Running the tests locally
 
@@ -22,7 +22,7 @@ From the repo root, `./scripts/refcloud-test.sh` runs every app's unit and integ
 
 ```sh
 ./scripts/refcloud-test.sh                       # every app, unit and integration tests
-./scripts/refcloud-test.sh core-api admin-cli    # some apps
+./scripts/refcloud-test.sh core-api admin-cli    # unit and integration tests for the specified app(s)
 ./scripts/refcloud-test.sh --unit                # skip the integration tests (no Docker needed)
 ```
 
@@ -49,11 +49,19 @@ Each app has a `test-<app>.yml` workflow that runs on pull requests that change 
 
 ## Journey tests
 
-The journeys register test researchers through the researcher UI and have the admin approve, deny and revoke their requests. The researchers then call DRS, Data Connect, refget and WES with their passport, and a compute workflow is run, followed, downloaded and cancelled. At the end, even after a failure, the researchers are deleted. They reach the deployment only through its public URL, and their output only ever shows their own test users. The [suite's README](../tests/journeys/README.md) describes the journeys, their configuration and what a run leaves behind.
+The journeys register test researchers through the researcher UI and have the admin approve, deny and revoke their requests. The researchers then call multiple GA4GH APIs (DRS, Data Connect, refget, WES, etc.) with their passport, and a compute workflow is run, followed, downloaded and cancelled. At the end, even after a failure, the researchers are deleted. They reach the deployment only through its public URL, and their output only ever shows their own test users. The [suite's README](../tests/journeys/README.md) describes the journeys, their configuration and what a run leaves behind.
 
-* **Local helm mode:** `helm --kube-context minikube test refcloud --logs`, while `minikube tunnel` runs. Setup creates the test account's Secret with a made-up address. A run takes about a minute.
-* **Staging and production:** after each `helm upgrade` (in production, as a step of [spec 0010](../claude/specs/active/0010-production-rollout.md)'s deployment). The Secret `refcloud-journey-tests`, holding the team's test mailbox, which is never committed, is created by hand once per environment (`deploy/helm/README.md`, Journey tests on AWS). A run takes about three minutes, most of it the compute journey waiting for compute nodes.
-* **If a journey fails:** the report is in `kubectl logs refcloud-journey-tests`. Check that no test user was left with `kubectl exec deploy/refcloud-admin-cli -- refcloud user delete --email <the account> --if-exists -y`, for the account and its `+denied` plus-address, then run it once more in case the failure was transient. If it fails again, it's a real problem. Screenshots of a failure can only be kept by a run from a developer's machine (`test-results/`), so on staging and production there's only the log.
+* **Local helm mode:**
+  * run via `helm --kube-context minikube test refcloud --logs`, while `minikube tunnel` runs.
+  * Setup creates the test account's Secret with a made-up address. A run takes about a minute.
+* **Staging and production:**
+  * runs automatically after a `helm upgrade`
+  * can also be triggered manually via `helm test ga4gh-reference-cloud`
+  * Requires the k8s secret `refcloud-journey-tests` to be present in the k8s cluster & namespace. The secret must hold the email address that will be used to login to the refcloud instance, as well as the password they will use for login to the refcloud. It must be created manually once per environment via the following command:
+    * `kubectl create secret generic refcloud-journey-tests --from-literal=email={email} --from-literal=password={password}`
+  * A run takes about three minutes.
+
+**If a journey fails**, the report is in `kubectl logs refcloud-journey-tests`. Check that no test user was left with `kubectl exec deploy/refcloud-admin-cli -- refcloud user delete --email <the account> --if-exists -y`, for the account and its `+denied` plus-address, then run it once more in case the failure was transient. If it fails again, it's a real problem. Screenshots of a failure can only be kept by a run from a developer's machine (`test-results/`), so on staging and production there's only the log.
 
 ## Conventions
 

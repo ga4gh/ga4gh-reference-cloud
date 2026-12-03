@@ -4,7 +4,11 @@
 
 Reference implementation suite of multiple GA4GH standards working in tandem, designed to be applicable to a variety of use cases and workflows.
 
-## Documentation
+## Live Production Instance
+
+The GA4GH Tech Team maintains a live production instance of the reference cloud at [https://refcloud.ga4gh.org](https://refcloud.ga4gh.org), which serves datasets sourced from the [AWS Registry of Open Data](https://registry.opendata.aws/) and other sources. Please feel free to register a researcher account, request access to datasets, and begin exploring cloud-based genomics via GA4GH Standards. We provide a documentation site at [https://docs.refcloud.ga4gh.org](https://docs.refcloud.ga4gh.org) to help you get started with the reference cloud.
+
+## Project Planning and Documentation
 
 Please see the [documentation page](./docs) for high-level design decisions, ADRs, roadmap, and milestones.
 
@@ -27,6 +31,11 @@ We include configuration for the following deployment contexts:
 * [`deploy/local`](./deploy/local/) - local deployment of the refcloud on your machine
 * [`deploy/helm`](./deploy/helm/) - helm chart for deploying the refcloud in a kubernetes cluster
 
+We also include resources for running workflows as part of the reference cloud installation:
+
+* [`compute/images/nextflow`](./compute/images/nextflow/) - specialized Nextflow container image that runs workflows for the refcloud
+* [`compute/workflows`](./compute/workflows/) - small, proof-of-concept workflows bundled with the refcloud for testing
+
 ### Getting Started
 
 To run the reference cloud locally, you will need the following tools installed on your machine. The suggested commands for installing each tool on macOS are provided. The actual installation commands for your machine may be different.
@@ -36,8 +45,8 @@ To run the reference cloud locally, you will need the following tools installed 
 | Docker Desktop | visit [docs.docker.com](https://docs.docker.com/desktop/setup/install/mac-install/) and follow instructions |
 | git 2+ | `brew install git` (or install via the Xcode Command Line Tools) |
 | PostgreSQL 18+ | `brew install postgresql@18` |
-| Liquibase 4+ | `brew install liquibase` |
-| SDKMAN | visit [sdkman.io](https://sdkman.io) and follow instructions
+| Liquibase 4.x | `brew install liquibase` |
+| SDKMAN | visit [sdkman.io](https://sdkman.io) and follow instructions |
 | Java 25+ | Install through sdkman using `sdk install java 25.0.3-amzn` then activate with `sdk use java 25.0.3-amzn` |
 | Gradle 9+ | Install through sdkman using `sdk install gradle 9.5.1` |
 | Node Version Manager (nvm) | visit [nodejs.org](https://nodejs.org/en/download) and follow instructions |
@@ -88,6 +97,8 @@ See the [testing guide](./docs/TESTING.md) for the unit, integration and journey
 ## Contributing
 
 If you are interested in helping us build the reference cloud, please see the documentation on [how to contribute](./docs/CONTRIBUTING.md).
+
+For general inquiries and to stay up-to-date with reference cloud development, please join the `#reference-cloud` channel in the GA4GH Slack Workspace.
 
 ## AI Disclosure
 
