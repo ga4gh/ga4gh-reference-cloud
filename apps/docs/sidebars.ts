@@ -61,7 +61,9 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         "administrator-guide/administrator-intro",
-        "administrator-guide/deployment/deploying-the-reference-cloud",
+        "administrator-guide/deploying-the-reference-cloud",
+        "administrator-guide/the-admin-cli",
+        "administrator-guide/about-compute",
       ],
     },
   ],
