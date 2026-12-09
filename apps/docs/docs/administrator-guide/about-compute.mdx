@@ -116,3 +116,15 @@ Two fixes to the nf-ga4gh plugin (Nextflow's TES executor) are pending upstream:
 * [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes)
 * [WES 1.1.0 specification](https://github.com/ga4gh/workflow-execution-service-schemas/tree/1.1.0)
 * [TES 1.1 specification](https://github.com/ga4gh/task-execution-schemas/tree/v1.1)
+
+
+When you run the reference cloud locally, you're the admin. Approve requests with the admin CLI. In native mode, run it in `apps/admin-cli`:
+
+```bash
+uv run refcloud visa list-requests
+uv run refcloud visa approve -u <user id> -v ga4gh_visa:compute_platform:<platform id>
+```
+
+`list-requests` shows each request's user ID next to the requester's email and name, so you can find your own. In helm mode, run it in its pod: `kubectl exec deploy/refcloud-admin-cli -- refcloud visa list-requests`, and the same for `approve`.
+
+and you need access to each one's dataset too. For example, the demo's input is in the **1000 Genomes** dataset, so you also need that dataset's visa (`ga4gh_visa:aws_opendata_registry_1000_genomes`). Request it on the **Browse Datasets** page. A run whose inputs you can't access is refused with `403`, naming the object.
