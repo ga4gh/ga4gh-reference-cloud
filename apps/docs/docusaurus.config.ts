@@ -50,7 +50,6 @@ const config: Config = {
       {
         docs: {
           sidebarPath: "./sidebars.ts",
-          docItemComponent: "@theme/ApiItem",
         },
         blog: {
           showReadingTime: true,
@@ -144,7 +143,7 @@ const config: Config = {
             {
               label: "Administrator Guide",
               to: "/docs/administrator-guide/administrator-intro",
-            }
+            },
           ],
         },
         {
@@ -170,26 +169,6 @@ const config: Config = {
       darkTheme: prismThemes.dracula,
     },
   } satisfies Preset.ThemeConfig,
-
-  plugins: [
-    [
-      "docusaurus-plugin-openapi-docs",
-      {
-        id: "api",
-        docsPluginId: "classic",
-        config: {
-          drs: {
-            specPath: "openapi/drs/openapi.yaml",
-            outputDir: "docs/api-reference/drs",
-            sidebarOptions: {
-              groupPathsBy: "tag",
-            },
-          },
-        },
-      },
-    ],
-  ],
-  themes: ["docusaurus-theme-openapi-docs"],
 };
 
 export default config;

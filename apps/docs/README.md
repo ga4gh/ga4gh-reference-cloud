@@ -15,7 +15,6 @@ The docs site is built using [Docusaurus](https://docusaurus.io/), a modern stat
 * Install dependencies: `npm install`
 * Run local dev server: `npm run start`
 * Build "production" server: `npm run build`
-* Rebuild GA4GH OpenAPI Documentation: `npm run clear && npx docusaurus gen-api-docs all`
 
 ## Tests
 

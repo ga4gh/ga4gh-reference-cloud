@@ -1,5 +1,4 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
-import drsApiSidebar from "./docs/api-reference/drs/sidebar";
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -34,7 +33,7 @@ const sidebars: SidebarsConfig = {
             "researcher-guide/getting-started/requesting-access-to-datasets",
             "researcher-guide/getting-started/obtaining-a-passport-token",
             "researcher-guide/getting-started/exploring-datasets",
-          ]
+          ],
         },
         {
           type: "category",
@@ -42,7 +41,7 @@ const sidebars: SidebarsConfig = {
           items: [
             "researcher-guide/compute/compute-overview",
             "researcher-guide/compute/access",
-            "researcher-guide/compute/workflow-runs"
+            "researcher-guide/compute/workflow-runs",
           ],
         },
         {
@@ -54,19 +53,7 @@ const sidebars: SidebarsConfig = {
             "researcher-guide/interactive-demos/run-a-workflow-via-wes",
           ],
         },
-        {
-          type: "category",
-          label: "API Reference",
-          items: [
-            "api-reference/api-reference-overview",
-            {
-              type: "category",
-              label: "DRS API Reference",
-              items: [drsApiSidebar],
-            },
-          ],
-        },
-      ]
+      ],
     },
     {
       type: "category",
@@ -74,7 +61,7 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         "administrator-guide/administrator-intro",
-        "administrator-guide/deployment/deploying-the-reference-cloud"
+        "administrator-guide/deployment/deploying-the-reference-cloud",
       ],
     },
   ],

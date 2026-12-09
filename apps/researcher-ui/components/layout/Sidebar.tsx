@@ -66,14 +66,14 @@ export const SidebarNavLinks = ({ onNavigate }: SidebarNavLinksProps) => {
       title: "Docs & Guides",
       items: [
         { label: "Reference Cloud Docs", href: env.REFCLOUD_DOCS_URL, external: true },
-        { label: "OpenAPI Reference", disabled: true },
+        // { label: "OpenAPI Reference", disabled: true },
       ],
     },
     {
       key: "settings",
       title: "Settings",
       items: [
-        { label: "Manage Profile", disabled: true },
+        // { label: "Manage Profile", disabled: true },
         { label: "Logout", href: "/", onClick: onLogout },
       ],
     },

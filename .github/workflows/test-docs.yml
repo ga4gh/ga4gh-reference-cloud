@@ -58,6 +58,6 @@ jobs:
         run: npm ci
 
       # the site has no unit tests: its production build is the test. it fails on a broken link
-      # (onBrokenLinks: "throw" in docusaurus.config.ts), and generates the API reference from openapi/
+      # (onBrokenLinks: "throw" in docusaurus.config.ts)
       - name: Build (docusaurus build)
         run: npm run build
