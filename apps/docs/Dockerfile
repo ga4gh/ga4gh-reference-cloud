@@ -1,4 +1,4 @@
-FROM node:24.15.0-alpine AS builder
+FROM node:24.22.3-alpine AS builder
 
 WORKDIR /app
 
@@ -11,7 +11,7 @@ COPY . .
 RUN npm run build
 
 # runs as a non-root user (uid 101) and listens on 8080, unlike the root-run nginx image
-FROM nginxinc/nginx-unprivileged:1.31.3-alpine
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 
 COPY --from=builder /app/build /usr/share/nginx/html
 

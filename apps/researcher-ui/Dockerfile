@@ -1,4 +1,4 @@
-FROM node:24.15.0-alpine AS deps
+FROM node:24.22.3-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN \
   else echo "Lockfile not found." && exit 1; \
   fi
 
-FROM node:24.15.0-alpine AS builder
+FROM node:24.22.3-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -27,7 +27,7 @@ RUN \
   else echo "Lockfile not found." && exit 1; \
   fi
 
-FROM node:24.15.0-alpine AS runner
+FROM node:24.22.3-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
