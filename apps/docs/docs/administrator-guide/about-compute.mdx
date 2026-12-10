@@ -10,12 +10,12 @@ A **Compute Platform** is a place where workflows can run. Each one has its own 
 you → refcloud WES → workflow engine (Nextflow) → refcloud TES → task executor (Funnel) → containers (Docker, or Kubernetes)
 ```
 
-* **Access:** every compute platform is gated by a Passport visa, which you request the same way you request access to a dataset. See [Accessing Compute Platforms](./access).
+* **Access:** every compute platform is gated by a Passport visa, which you request the same way you request access to a dataset. See [Accessing Compute Platforms](../researcher-guide/compute/access.mdx).
 * **Workflows:** a platform runs only the workflows on its **allowlist**: pinned GitHub commits, versions on a TRS server such as Dockstore (pinned to their source commit), or demos bundled with the reference cloud. A run's `workflow_url` must match an allowlist entry exactly. Uploaded workflows (`workflow_attachment`) and `workflow_engine_parameters` are refused: the platform's admin decides how each workflow runs.
 * **Inputs:** put `drs://` URIs of the reference cloud's DRS objects anywhere in `workflow_params`. Before the run starts, the reference cloud checks that you can access each object, downloads it into the run's own storage, and replaces its URI with the file's location there. DRS objects from other servers aren't supported yet, and `workflow_params` can't name storage locations (`s3://...`) directly.
 * **Limits:** each platform sets per-user limits: runs at a time, CPU, memory and disk per task, run duration, and a monthly quota in core-hours (CPU cores × hours). You can see them on the platform's card in the researcher UI.
 * **Outputs** stay with the run, and you download them through WES (see [Output Downloads](#output-downloads)).
-* **Following runs:** the researcher UI's **View Workflow Runs** page lists your runs on every platform, and shows each run's state, tasks, logs and outputs, with a cancel button. See [Following Your Workflow Runs](./workflow-runs).
+* **Following runs:** the researcher UI's **View Workflow Runs** page lists your runs on every platform, and shows each run's state, tasks, logs and outputs, with a cancel button. See [Following Your Workflow Runs](../researcher-guide/compute/workflow-runs.mdx).
 * **Tasks:** the workflow engine creates TES tasks with a credential that only works for its run. You can list, view and cancel your own tasks through TES, but you submit work only through WES.
 
 ## Terminology
@@ -85,14 +85,14 @@ Which workflows are known to work on each platform type. An admin should only al
 
 | Workflow | Version | Works? | Notes |
 |---|---|---|---|
-| `drs-checksum` (bundled demo) | 1.0.0 | ✅ | See [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes) |
+| `drs-checksum` (bundled demo) | 1.0.0 | ✅ | See [Run a Workflow Via WES](../researcher-guide/interactive-demos/run-a-workflow-via-wes.mdx) |
 | [nf-core/demo](https://github.com/nf-core/demo) | 1.0.2 | ❌ | Its `test` profile downloads a Nextflow plugin and its test data while it runs, and this platform type has no internet access |
 
 **Nextflow + Funnel (Docker):**
 
 | Workflow | Version | Works? | Notes |
 |---|---|---|---|
-| `drs-checksum` (bundled demo) | 1.0.0 | ✅ | See [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes) |
+| `drs-checksum` (bundled demo) | 1.0.0 | ✅ | See [Run a Workflow Via WES](../researcher-guide/interactive-demos/run-a-workflow-via-wes.mdx) |
 | [nf-core/demo](https://github.com/nf-core/demo) | 1.0.2 (commit `db7f526`) | ✅ | The allowlist entry needs the `test` profile and `NXF_SYNTAX_PARSER=v1` (Nextflow 26 rejects its older config) |
 | [nf-core/demo](https://github.com/nf-core/demo) | 1.2.0 | ❌ until an nf-ga4gh fix is released | Uses Nextflow `eval` outputs (see below) |
 | Other workflows with Nextflow `env` or `eval` outputs | | ❌ until an nf-ga4gh fix is released | See below |
@@ -104,9 +104,9 @@ Two fixes to the nf-ga4gh plugin (Nextflow's TES executor) are pending upstream:
 
 ## Additional Reading
 
-* [Accessing Compute Platforms](./access)
-* [Following Your Workflow Runs](./workflow-runs)
-* [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes)
+* [Accessing Compute Platforms](../researcher-guide/compute/access.mdx)
+* [Following Your Workflow Runs](../researcher-guide/compute/workflow-runs.mdx)
+* [Run a Workflow Via WES](../researcher-guide/interactive-demos/run-a-workflow-via-wes.mdx)
 * [WES 1.1.0 specification](https://github.com/ga4gh/workflow-execution-service-schemas/tree/1.1.0)
 * [TES 1.1 specification](https://github.com/ga4gh/task-execution-schemas/tree/v1.1)
 
