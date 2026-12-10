@@ -24,13 +24,13 @@ To begin, log in to the [reference cloud](https://refcloud.ga4gh.org) and visit 
 
 <CenteredImage src={OneThousandGenomesDatasetCardImage} alt="1000 Genomes dataset card" maxWidth="250px" />
 
-If you do not yet have access, click the **Request Access** button to submit your data access request. Next, please notify Jeremy Adams (jeremy.adams@ga4gh.org) directly by email to expedite your approval (Jeremy is currently acting as the primary data custodian for the live instance of the reference cloud).
+If you do not yet have access, click the **Request Access** button to submit your data access request. Next, please notify Jeremy Adams (jeremy.adams@ga4gh.org) directly by email to expedite your approval (Jeremy is currently acting as the primary administrator for the live instance of the reference cloud).
 
 ## Obtaining DRS IDs
 
 DRS acts strictly as a **data access** API. When a researcher has a specific **DRS ID**, they may provide that ID to the DRS API to obtain file metadata as well as access methods to download the file. However, DRS is not a **discovery** API, meaning that it does not provide any way for researchers to search for new DRS IDs. Typically, DRS ID discovery is handled by other GA4GH APIs, such as Beacon or Data Connect (this will be explored in future demos).
 
-Fortunately, the reference cloud has a built-in way to discover DRS IDs. Navigate to the [Explore Data page](https://refcloud.ga4gh.org/data-connect?dataset=aws_opendata_registry_1000_genomes&table=drs-manifests), select **1000 Genomes** from the dataset dropdown, and select **DRS IDs by Manifest** from the table dropdown to render a table of DRS IDs. Each row represents all DRS Objects associated with the exome sequencing files for a single individual (BAM, BAI, CRAM, CRAI, etc).
+Fortunately, the reference cloud leverages the Data Connect standard as a built-in way to discover DRS IDs. Navigate to the **Explore Data page**, select **1000 Genomes** from the dataset dropdown, and select **DRS IDs by Manifest** from the table dropdown to render a table of DRS IDs. Each row represents all DRS Objects associated with the exome sequencing files for a single individual (BAM, BAI, CRAM, CRAI, etc).
 
 <CenteredImage src={OneThousandGenomesDrsObjectTableImage} alt="1000 Genomes DRS Object Table" maxWidth="85%" />
 
@@ -125,7 +125,7 @@ Our request didn't return the DRS Object itself, but rather the Authorization In
 1. We can use either `BearerAuth` or `PassportAuth` authorization methods to obtain the DRS Object
 2. In both cases, the DRS API only trusts JWT tokens that have an **issuer** of `https://refcloud.ga4gh.org`
 
-This means we have to obtain our authorization token from `https://refcloud.ga4gh.org` to access the DRS Object. Visit the [Reference Cloud's "View Passport Token" page](https://refcloud.ga4gh.org/passport) and click the **Copy** button to copy the passport token to your clipboard. We will use this token for the remainder of the demo.
+This means we have to obtain our authorization token from `https://refcloud.ga4gh.org` to access the DRS Object. Visit the Reference Cloud's **View Passport Token** page and click the **Copy** button to copy the passport token to your clipboard. We will use this token for the remainder of the demo.
 
 <CenteredImage src={OneThousandGenomesDemoCopyPassportTokenImage} alt="1000 Genomes Demo Copy Passport Token" maxWidth="85%" />
 

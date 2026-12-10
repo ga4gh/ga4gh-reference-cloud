@@ -4,6 +4,7 @@ import ExploreDataTableSchemaDrsObjectsImage from '@site/static/img/refcloud-exp
 import ExploreDataDrsObjectJsonInspectorImage from '@site/static/img/refcloud-explore-data-drs-object-json-inspector.jpg';
 import ExploreDataTableSchemaDrsIdsByManifestImage from '@site/static/img/refcloud-explore-data-table-schema-drs-ids-by-manifest.jpg';
 import ExploreDataTableSchemaRefgetSequencesImage from '@site/static/img/refcloud-explore-data-table-schema-refget-sequences.jpg';
+import ExploreDataTableRefgetSequenceInspectorImage from '@site/static/img/refcloud-explore-data-refget-sequence-inspector.jpg';
 import ExploreDataTableSchemaDatasetsImage from '@site/static/img/refcloud-explore-data-table-schema-datasets.jpg';
 
 # Exploring Datasets
@@ -25,7 +26,7 @@ We will briefly review the capabilities of each table schema.
 
 ## Table Schema: DRS Objects
 
-<CenteredImage src={ExploreDataTableSchemaDrsObjectsImage} alt="DRS Object table" maxWidth="150%" />
+<CenteredImage src={ExploreDataTableSchemaDrsObjectsImage} alt="DRS Object table" maxWidth="100%" />
 
 This table displays all fields specified in the DRS API specfication in tabular format.
 
@@ -42,7 +43,7 @@ The following fields are clickable:
 
 ## Table Schema: DRS IDs by Manifest
 
-<CenteredImage src={ExploreDataTableSchemaDrsIdsByManifestImage} alt="DRS IDs by Manifest table" maxWidth="150%" />
+<CenteredImage src={ExploreDataTableSchemaDrsIdsByManifestImage} alt="DRS IDs by Manifest table" maxWidth="100%" />
 
 In this table, each row represents a **DRS Object Manifest**, which is a logical grouping of multiple related files (for example, a BAM file and its associated index, or all files derived from the same individual). Every DRS ID will display the DRS Object JSON Inspector when clicked.
 
@@ -50,7 +51,7 @@ In this table, each row represents a **DRS Object Manifest**, which is a logical
 
 ## Table Schema: Refget Sequences
 
-<CenteredImage src={ExploreDataTableSchemaRefgetSequencesImage} alt="Refget Sequences table" maxWidth="150%" />
+<CenteredImage src={ExploreDataTableSchemaRefgetSequencesImage} alt="Refget Sequences table" maxWidth="100%" />
 
 This table displays metadata about refget sequences. The following fields are clickable:
 
@@ -58,9 +59,11 @@ This table displays metadata about refget sequences. The following fields are cl
 * **aliases:** expands the list of registered aliases
 * **drs_uri:** opens the DRS Object JSON inspector (within the refcloud, all refget sequences are also registered as DRS Objects)
 
+<CenteredImage src={ExploreDataTableRefgetSequenceInspectorImage} alt="Refget sequence inspector" maxWidth="100%" />
+
 ## Table Schema: Datasets
 
-<CenteredImage src={ExploreDataTableSchemaDatasetsImage} alt="Datasets table" maxWidth="150%" />
+<CenteredImage src={ExploreDataTableSchemaDatasetsImage} alt="Datasets table" maxWidth="100%" />
 
 Displays all datasets available on the platform in tabular format. The following fields are clickable:
 
