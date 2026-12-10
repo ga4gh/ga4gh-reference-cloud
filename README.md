@@ -12,7 +12,7 @@ The GA4GH Tech Team maintains a live production instance of the reference cloud 
 
 Please see the [documentation page](./docs) for high-level design decisions, ADRs, roadmap, and milestones.
 
-## For Developers
+## For Developers and Administrators
 
 This multi-app repo contains the following apps/components:
 

@@ -1,0 +1,24 @@
+# Deploying the Reference Cloud Locally
+
+This guide will cover how to deploy the GA4GH Reference Cloud locally. First we will review the architectural components involved a single refcloud deployment.
+
+## Refcloud Architecture Overview
+
+The refcloud consists of the following components:
+
+* a **PostgreSQL instance** to manage application state. Multiple logical databases and roles must be created on a single instance
+* a **docker network** or **kubernetes cluster** running dockerized services/applications
+* a **load balancer** and/or **ingress controller** to route requests to the correct service
+
+In a local context, these resources can run on the host machine.
+
+We provide **two** methods for deploying the reference cloud locally. Both deployment processes are explained fully in the [GA4GH Reference Cloud GitHub Repo](https://github.com/ga4gh/ga4gh-reference-cloud). At a high level, these modes are:
+
+1. **Native Mode** — Core reference cloud apps are run directly from the source code in the GitHub repo. Dependency services are spun up via `docker-compose`. All apps connect to the PostgreSQL instance running natively on the host machine. Caddy acts as the ingress controller.
+2. **Helm Mode** — Builds local docker images for the core reference cloud apps. A local kubernetes cluster is spun up via minikube. Refcloud apps and dependency services are deployed in the minikube cluster using a helm chart. All apps connect to the PostgreSQL instance running natively on the host machine (representing a proper managed service rather than an ephemeral PostgreSQL in ths cluster). This context more closely resembled how the refcloud is deployed in the cloud.
+
+It is recommended you begin with deploying the refcloud in native mode and confirming it works before deploying it in helm mode. As both modes connect to the same database instance, your application state (i.e. registered users, datasets, access requests and grants) will remain the same regardless of which mode you deploy in.
+
+Ready to begin? Please see the [README in the GitHub repo](https://github.com/ga4gh/ga4gh-reference-cloud) for full instructions on how to deploy locally.
+
+**Note:** We currently don't have tooling for rapid deployment of the refcloud in cloud environments. We will release tools (e.g. terraform modules) to the community as they become available. If you would like to deploy your own instance of the refcloud, please contact Jeremy Adams (jeremy.adams@ga4gh.org) for guidance on how to do so.
