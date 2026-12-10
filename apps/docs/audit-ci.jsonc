@@ -1,0 +1,20 @@
+{
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  // fail on high and critical advisories, dev dependencies included (same threshold as the researcher-ui)
+  "high": true,
+  // every entry needs a reason and should be removed as soon as an upstream fix ships.
+  // a new advisory, or this one in a new package, still fails CI
+  "allowlist": [
+    // websocket-driver below 0.8.3: memory exhaustion and a server crash from frames a client sends (five
+    // advisories). it comes only through webpack-dev-server -> sockjs (the dev server, never the static site), and
+    // Docusaurus leaves the dev server on its default ws transport, so sockjs is never loaded.
+    // websocket-driver is overridden to 0.8.0, which fixes the rest of its advisories. 0.8.1 (published 2026-11-26),
+    // 0.8.2 (2026-11-28) and 0.8.3 (2026-12-01) fix these, all under the two-week package age rule. after
+    // 2026-12-15: set the override to 0.8.3 (npm install --before=<two weeks ago>) and remove these five entries
+    "GHSA-7487-9gcw-9w8w",
+    "GHSA-v674-7268-hvqh",
+    "GHSA-j7r2-xppq-m353",
+    "GHSA-mxfr-rg9v-vp3c",
+    "GHSA-pgmr-8h6h-x8vv",
+  ],
+}

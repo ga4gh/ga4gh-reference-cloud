@@ -1,0 +1,25 @@
+# trivy findings ignored for the helm chart (run via ./scripts/refcloud-static-analysis-helm.sh trivy-config).
+# every entry needs a statement (the reason) and should be scoped to the paths it applies to. remove an entry
+# once it no longer applies.
+misconfigurations:
+  # the ConfigMaps hold only `<SECRET>` placeholders: the real values come from kubernetes Secrets through env
+  # vars in the kratos and hydra deployments (SECRETS_*, *_AUTH_CONFIG_*), which override the config file
+  - id: KSV-0109
+    paths:
+      - "templates/apps/hydra/config-map.yaml"
+      - "templates/apps/kratos/config-map.yaml"
+    statement: ConfigMaps contain only <SECRET> placeholders; real secrets come from Kubernetes Secrets via env vars
+  # funnel.yml holds no secrets: the check matches the word "Token" in automountServiceAccountToken, inside Funnel's
+  # executor Job template (files/funnel/executor-job.yaml), which turns token mounting off
+  - id: KSV-0109
+    paths:
+      - "templates/apps/funnel/config-map.yaml"
+    statement: Funnel's config holds no secrets; the match is the automountServiceAccountToken field in its executor Job template
+  # the journey tests' Role (spec 0016, decision 14): the suite runs the admin's steps with `kubectl exec
+  # deploy/refcloud-admin-cli`, and Kubernetes can't limit exec to a Deployment's pod (its name is generated). The Role
+  # is a test hook, existing only while `helm test` runs (deleted after it, passed or failed), and only someone who can
+  # already run helm against the cluster can start it
+  - id: KSV-0053
+    paths:
+      - "templates/tests/journey-tests.yaml"
+    statement: The journey tests' Role needs pods/exec for the admin CLI; it exists only while helm test runs

@@ -1,0 +1,6 @@
+# prettier formats code only. node_modules, build, .docusaurus and .gitignore'd paths are ignored by default
+package-lock.json
+static/
+# markdown/mdx: the repo-wide docs style (* bullets), and prettier's mdx support predates mdx 3
+*.md
+*.mdx

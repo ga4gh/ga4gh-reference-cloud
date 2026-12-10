@@ -1,0 +1,21 @@
+name: Push Docker Image - Core API Liquibase
+on:
+  push:
+    branches:
+      - develop
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-push:
+    uses: ./.github/workflows/push-docker-image.yml
+    with:
+      app-path: apps/core-api/liquibase
+      docker-repo: refcloud-core-api-liquibase
+    secrets:
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}

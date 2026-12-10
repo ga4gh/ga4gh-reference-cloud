@@ -1,0 +1,23 @@
+name: Push Docker Image - Core API
+on:
+  push:
+    branches:
+      - develop
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-push:
+    uses: ./.github/workflows/push-docker-image.yml
+    with:
+      # built from the repo root, to include compute/workflows/ (/.dockerignore limits what it sees)
+      app-path: .
+      dockerfile: apps/core-api/Dockerfile
+      docker-repo: refcloud-core-api
+    secrets:
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}

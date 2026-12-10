@@ -1,0 +1,38 @@
+# gitleaks findings pinned by fingerprint (<commit>:<file>:<rule>:<line>), for findings in history that can
+# no longer change. every entry needs a reason. new findings, including in these files, still fail.
+
+# simulated GA4GH Starter Kit passport test data (visaSecret values of fake datasets), in a doc that has since
+# been removed from the repo. not real credentials
+bad3d2f7b967300fb7ec7883d42335258dcdb116:apps/docs/docs/starter-kit-apis/passport/passport_test_dataset.md:generic-api-key:73
+bad3d2f7b967300fb7ec7883d42335258dcdb116:apps/docs/docs/starter-kit-apis/passport/passport_test_dataset.md:generic-api-key:80
+
+# example bearer tokens from the GA4GH DRS OpenAPI spec (apps/docs/openapi/), and the request schemas
+# docusaurus-plugin-openapi-docs generated from it. removed with the docs' API reference. not real credentials
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/get-bulk-objects.RequestSchema.json:jwt:1
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/post-access-url.RequestSchema.json:jwt:1
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/post-object.RequestSchema.json:jwt:1
+08cbcf9db711a9dd924f402949ade3aa71de807e:apps/docs/openapi/drs/openapi.yaml:jwt:818
+08cbcf9db711a9dd924f402949ade3aa71de807e:apps/docs/openapi/drs/openapi.yaml:jwt:1105
+08cbcf9db711a9dd924f402949ade3aa71de807e:apps/docs/openapi/drs/openapi.yaml:jwt:1122
+
+# the base64-encoded copy of the API spec that docusaurus-plugin-openapi-docs embedded in each generated page's
+# `api:` frontmatter: the DRS API reference and the plugin's petstore sample, both removed. not credentials
+08cbcf9db711a9dd924f402949ade3aa71de807e:apps/docs/docs/api-reference/drs/get-service-info.api.mdx:generic-api-key:8
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/options-bulk-object.api.mdx:generic-api-key:8
+08cbcf9db711a9dd924f402949ade3aa71de807e:apps/docs/docs/api-reference/drs/options-object.api.mdx:generic-api-key:8
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/options-object.api.mdx:generic-api-key:8
+7cdcfee8e558fb2d5a2888e1d52d9229bd5dbed9:apps/docs/docs/api-reference/drs/post-access-url.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/create-user.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/create-users-with-list-input.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/delete-pet.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/delete-user.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/find-pets-by-status.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/get-inventory.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/get-order-by-id.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/get-pet-by-id.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/get-user-by-name.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/logout-user.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/place-order.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/update-pet.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/update-user.api.mdx:generic-api-key:8
+c1265645b835a6afb51ad2d2e19cd4981d5e9d24:apps/docs/docs/petstore/upload-file.api.mdx:generic-api-key:8

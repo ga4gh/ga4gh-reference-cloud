@@ -1,0 +1,10 @@
+# Dockerfile and .dockerignore must stay in the context: 'minikube image build' (helm mode)
+# builds from the filtered context, so ignoring them makes the build fail
+.env*.local
+.git
+.gitignore
+.next
+build
+node_modules
+npm-debug.log
+out

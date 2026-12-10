@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: refcloud-docs
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: refcloud-docs
+  ports:
+    - name: public
+      port: 80
+      targetPort: 8080
+      protocol: TCP

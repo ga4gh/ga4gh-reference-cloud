@@ -1,0 +1,75 @@
+# Long-running admin CLI pod. It has no Service: it only makes outbound
+# connections (Postgres, public S3, Kratos's and Hydra's admin APIs). Run commands with:
+#   kubectl exec deploy/refcloud-admin-cli -- refcloud <command>
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: refcloud-admin-cli
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: refcloud-admin-cli
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: refcloud-admin-cli
+      annotations:
+        # restart when the compute connections change, so the pod always has the current file
+        checksum/compute-connections: {{ include (print $.Template.BasePath "/common/compute-connections.yaml") . | sha256sum }}
+    spec:
+      {{- include "refcloud.podSecurityContext" 10001 | nindent 6 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: compute-connections
+          configMap:
+            name: refcloud-compute-connections
+      containers:
+        - image: {{ include "refcloud.image" (dict "root" . "repository" "refcloud-admin-cli") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          name: refcloud-admin-cli
+          # Image entrypoint is `refcloud`; keep the pod alive for `kubectl exec`.
+          command: ["sleep", "infinity"]
+          {{- include "refcloud.containerSecurityContext" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: compute-connections
+              mountPath: /etc/refcloud/compute
+              readOnly: true
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: common-db-info
+                  key: host
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: common-db-info
+                  key: port
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: refcloud-api-db-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: refcloud-api-db-credentials
+                  key: password
+            - name: POSTGRES_DB
+              value: $(POSTGRES_USER)
+            # the same connections file core-api reads; compute-platform commands validate against it
+            - name: REFCLOUD_COMPUTE_CONNECTIONS_FILE
+              value: /etc/refcloud/compute/connections.yml
+            # Kratos's admin API, in the cluster (never through the ingress): visa list-requests shows who asked.
+            # Kratos's network policy accepts this pod on the admin port
+            - name: KRATOS_ADMIN_URL
+              value: http://kratos:4434
+            # Hydra's admin API, in the cluster: user delete revokes the user's sessions. Hydra's network policy
+            # accepts this pod on the admin port
+            - name: HYDRA_ADMIN_URL
+              value: http://hydra:4445
+      {{- include "refcloud.imagePullSecrets" . | nindent 6 }}

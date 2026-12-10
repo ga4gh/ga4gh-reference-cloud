@@ -1,0 +1,25 @@
+# Compute Overview
+
+Researchers can run **workflows** through two GA4GH compute standards:
+
+* **Workflow Execution Service (WES)**, where workflow runs are submitted and monitored
+* **Task Execution Service (TES)**, where each step of a workflow runs as a containerized task
+
+**IMPORTANT:** Although compute is set up on the production refcloud instance (https://refcloud.ga4gh.org), access to WES and TES is currently only being granted to a small number of trusted staff and community members. This is to avoid spikes in cloud costs for GA4GH. If you're interested in running compute via the reference cloud but are not on the access list, your best option is to deploy an instance of it in your own local, HPC, or cloud environment. Please see the [Administrator Guide](../../administrator-guide/administrator-intro) for instructions on how to do so. The remainder of this section will focus on how researchers can launch and monitor workflow runs on any instance.
+
+## How It Works: Compute Platforms
+
+A **Compute Platform** is a place where workflows can run. A refcloud instance may have multiple compute platforms. Each platform has its own WES and TES APIs, and its own limits and access control. Researchers submit a run to a platform's WES API. The workflow engine reads the workflow and sends each of its steps to the platform's TES API as a task, and a task executor runs each task in a container:
+
+```
+Researcher → refcloud WES → workflow engine (Nextflow) → refcloud TES → task executor (Funnel) → containers (Docker, or Kubernetes)
+```
+
+Since the platform administrator maintains the compute backend, it is important to note what conditions/guardrails researchers are subject to when submitting workflow runs: 
+
+* **Access:** Similar to datasets, researchers must request access to a compute platform, and cannot use it until they have been granted access by a platform administrator. Once access has been granted, they can use the WES API to submit workflow runs. They can then monitor status, cancel, or review the output of workflow runs via the API or UI.
+* **Workflows:** A platform runs only the workflows on its **allowlist**, which is defined by the administrator. Allowed workflows can include TRS workflow IDs from a trusted server (e.g. Dockstore), pinned GitHub commits, or demos bundled with the reference cloud instance.
+* **Inputs:** Input files must be written as `drs://` URIs in the `workflow_params` section of the WES submission API. Direct URLs or file uploads are not supported.
+* **Limits:** The administrator sets per-user limits: runs at a time, CPU, memory, and disk per task, run duration, and a monthly quota in core-hours (CPU cores x hours).
+
+Now that we've reviewed the basics of compute, let's explore how to [request access to a compute platform](./access).

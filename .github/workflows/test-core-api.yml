@@ -1,0 +1,100 @@
+name: Test - Core API
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read # paths-filter lists the PR's changed files via the GitHub API
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # always runs (no workflow-level paths filter), so the required check below always reports a status
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      # manual runs always test everything
+      core-api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.core-api == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            core-api:
+              - 'apps/core-api/**'
+              # ComputeConfigTest reads the local compute connections file
+              - 'deploy/local/compute/connections.yml'
+              - '.github/scripts/test-summary.py'
+              - '.github/workflows/test-core-api.yml'
+
+  # required status check. skipped (which GitHub counts as passing) when core-api is unchanged.
+  # runs and fails if detect-changes didn't succeed, since a skip would otherwise let the PR merge untested
+  test:
+    name: Test (core-api)
+    needs: detect-changes
+    if: ${{ !cancelled() && (needs.detect-changes.result != 'success' || needs.detect-changes.outputs.core-api == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/core-api
+    steps:
+      - name: Fail if change detection failed
+        if: needs.detect-changes.result != 'success'
+        working-directory: . # runs before checkout, so apps/<app> doesn't exist yet
+        run: |
+          echo "::error::detect-changes did not succeed (${{ needs.detect-changes.result }}), so changes could not be checked"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # matches the Gradle toolchain (build.gradle) and the Dockerfile's JDK
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: corretto
+          java-version: "25"
+
+      # caches gradle's dependency and wrapper downloads (shared with the static analysis workflow's cache)
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+
+      # unit tests (TestNG), then the coverage report (jacocoTestReport runs after test). CI sets CI, so the
+      # console shows only failures and skips; the HTML report keeps each test's output
+      - name: Unit tests
+        run: ./gradlew test
+
+      # integration tests (spec 0016, Task 7): Testcontainers starts Postgres and the Liquibase migration image in the
+      # runner's Docker. run even when a unit test failed, so one run reports both
+      - name: Integration tests
+        if: ${{ !cancelled() }}
+        run: ./gradlew integrationTest
+
+      - name: Summary (tests and coverage)
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 ../../.github/scripts/test-summary.py --title core-api
+          --junit 'build/test-results/test/*.xml'
+          --jacoco build/reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Summary (integration tests and coverage)
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 ../../.github/scripts/test-summary.py --title "core-api, integration"
+          --junit 'build/test-results/integrationTest/*.xml'
+          --jacoco build/reports/jacoco/integrationTest/jacocoIntegrationTestReport.xml
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-api-test-reports
+          path: |
+            apps/core-api/build/reports/tests/test/
+            apps/core-api/build/reports/jacoco/test/
+            apps/core-api/build/reports/tests/integrationTest/
+            apps/core-api/build/reports/jacoco/integrationTest/
+          retention-days: 7
+          if-no-files-found: ignore

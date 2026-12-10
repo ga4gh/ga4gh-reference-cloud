@@ -1,0 +1,52 @@
+import CenteredImage from '@site/src/components/CenteredImage';
+import ComputeAccessCardNotRequestedImage from '@site/static/img/refcloud-compute-access-card-not-requested.jpg';
+
+# Accessing Compute Platforms
+
+To access a compute platform's WES and TES APIs (and therefore submit workflow runs), a researcher must have the appropriate visa associated with their profile. To obtain a visa, researchers must first request access to the compute platform(s) of interest.
+
+## 1. Request Access to a Compute Platform
+
+Available compute platforms are listed on the **Browse Compute Platforms** page. Each platform is represented by a card (shown below):
+
+<CenteredImage src={ComputeAccessCardNotRequestedImage} alt="request access button" maxWidth="50%" />
+
+The compute platform card displays the following information:
+
+* **Health:** researchers can only submit runs while it's healthy
+* **Platform Type:** Indicates the compute environment backend
+* **WES API:** Base URL to the compute platform's WES API
+* **TES API:** Base URLs to the compute platform's TES API
+* **Workflows You Can Run:** Workflows on the administrator-defined allowlist
+* **Your Limits**: runs at a time, CPU, memory and disk per task, run duration, and your monthly quota in core-hours
+* **Access Status:** Indicates whether you have been granted a visa to access the compute platform
+
+If you have not yet requested access, there is a button to submit a request. Click **Request Access** on the platform you want to use. Your access status becomes **Requested** until an admin approves it, and then **Approved**.
+
+## 2. Request Access to Input Data
+
+A workflow's inputs are DRS objects. You will only be able to submit a specific DRS ID to a workflow run if you have access to the underlying dataset. Visit the **Browse Datasets** page to request access to any datasets of interest (also covered in the previous section).
+
+A run whose inputs you can't access is refused with `403`, naming the object.
+
+## 3. Get a Passport Token
+
+Once you have been granted access to both the compute platform and dataset, you must mint a passport token that contains your new permissions. Open the **View Passport Token** page and copy your token, as described in [Obtaining a Passport Token](../getting-started/obtaining-a-passport-token).
+
+**Note:** Tokens expire after some time. If a request gets `401`, copy a new one.
+
+## 4. Use the Token
+
+Send the token as a bearer token on every WES and TES request (except `service-info`, which is public). For example:
+
+```bash
+TOKEN=<your passport token>
+curl -s -H "Authorization: Bearer $TOKEN" https://refcloud.ga4gh.org/ga4gh/wes/<platform id>/v1/runs
+```
+
+* **WES:** you submit runs, and list, follow and cancel your own runs. You download their outputs and logs. The researcher UI's **View Workflow Runs** page follows and cancels your runs too, and downloads their outputs and logs, without copying a token (see [Following Your Workflow Runs](./workflow-runs)).
+* **TES:** you list, view and cancel the tasks your runs created. You can't submit tasks directly; workflows create them.
+
+You only ever see your own runs and tasks. You will not be able to view another researcher's runs and tasks, and likewise, another researcher will not be able to view yours.
+
+Next, let's explore how to [follow your workflow runs](./workflow-runs) after submitting them.
