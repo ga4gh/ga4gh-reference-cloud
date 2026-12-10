@@ -1,7 +1,7 @@
 # built from the repo root, so the image can include compute/workflows/: e.g.
 #   docker build -f apps/core-api/Dockerfile .
 # /.dockerignore lists what the build can see
-FROM gradle:9.5.1-jdk25-corretto AS builder
+FROM gradle:9.9.2-jdk25-corretto AS builder
 
 WORKDIR /home/gradle/project
 
@@ -12,7 +12,7 @@ COPY --chown=gradle:gradle apps/core-api/src ./src
 # bootJar builds only the runnable jar: static analysis and tests (both part of `gradle build`) are CI's job
 RUN gradle bootJar --no-daemon
 
-FROM amazoncorretto:25.0.3-alpine
+FROM amazoncorretto:25.0.5-alpine
 
 # git: WES fetches allowlisted git and TRS workflows at their pinned commits (RunPreparationService)
 RUN apk add --no-cache git
