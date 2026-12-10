@@ -145,7 +145,7 @@ jobs:
         run: ./scripts/refcloud-static-analysis-deploy-local.sh images
 
       # pinned to a commit SHA: this step holds a token that can write security events
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: sarif
           category: trivy-image-${{ matrix.image }}
