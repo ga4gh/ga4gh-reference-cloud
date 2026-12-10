@@ -1,6 +1,6 @@
 # Feature Spec: Production rollout for the end of 2026
 
-**Branch:** _TBD_
+**Branch:** none: deployed from the `v0.2.0` tag on 2026-12-10, recorded on `ja-archive-specs`
 
 **Linked GitHub Issue:** _TBD_
 
@@ -43,12 +43,12 @@ Bring production (https://refcloud.ga4gh.org, on EKS Auto Mode) up to date in **
     * the `refcloud-nextflow` image adds nf-amazon 3.12.1, `curl`, and the S3 launcher `refcloud-run-s3`;
     * WES refuses `s3://` values in `workflow_params`;
     * Funnel 0.12.3 (in production only with the AWS platform);
-  * the compute platform on AWS (EKS, [spec 0013](0013-add-compute-aws-platform.md)), **built and passed end to end on staging (2026-11-26)**. The chart runs compute on AWS from a block of values (`ga4gh.referenceCloud.compute.aws`), on AWS resources the infra repo's Terraform created for staging and production alike (Task 2). The platform is `nextflow-aws-us-east-2` ("Nextflow on AWS (us-east-2)"). What else reaches production:
+  * the compute platform on AWS (EKS, [spec 0013](../archive/0013-add-compute-aws-platform.md)), **built and passed end to end on staging (2026-11-26)**. The chart runs compute on AWS from a block of values (`ga4gh.referenceCloud.compute.aws`), on AWS resources the infra repo's Terraform created for staging and production alike (Task 2). The platform is `nextflow-aws-us-east-2` ("Nextflow on AWS (us-east-2)"). What else reaches production:
     * core-api: the Nextflow Jobs' node selector, tolerations and SELinux level (connection settings), the run storage endpoint's name pinned in each Job's `/etc/hosts`, and STS requests that go to the connection's `sts-endpoint` or AWS's own, never to the storage endpoint;
     * the chart: the compute namespace's name as a value; Funnel on AWS (Pod Identity, no keys); workers that reserve their executors' CPU and memory; policies that work under EKS's policy agent;
     * the demo script works against any deployment (`REFCLOUD_DEMO_BASE_URL`), and tries `nextflow-aws-us-east-2`;
   * the researcher UI's My Runs page;
-  * the testing framework ([spec 0016](0016-add-testing-framework.md)): `refcloud user delete` in the admin CLI, which also revokes the user's Hydra sessions, so Hydra's network policy now admits the admin CLI pod on its admin port, as Kratos's does (no values change); core-api's hourly sweep of run files whose rows are gone; and the journey tests, run during the rollout;
+  * the testing framework ([spec 0016](../archive/0016-add-testing-framework.md)): `refcloud user delete` in the admin CLI, which also revokes the user's Hydra sessions, so Hydra's network policy now admits the admin CLI pod on its admin port, as Kratos's does (no values change); core-api's hourly sweep of run files whose rows are gone; and the journey tests, run during the rollout;
   * the admin CLI ([spec 0015](../archive/0015-improve-admin-cli.md)): `dataset curated list|init|onboard` replace `dataset init` and `dataset onboard`, and `visa list-requests` shows each requester's email and name from Kratos's admin API. The chart sets the admin CLI's `KRATOS_ADMIN_URL`, and Kratos's network policy now admits the admin CLI pod on the admin port (no values change);
   * the docs update.
 
@@ -73,6 +73,12 @@ Production details (account IDs, CIDRs, ARNs, secret values) stay in the private
 
 **Decisions (Task 1):**
 
+1. **Compute ships** (the user, 2026-12-10). The AWS platform passed staging end to end, and so did `v0.2.0`'s journeys (2026-12-10). Production mirrors staging.
+2. **The release is `v0.2.0`,** tagged on `develop`'s merge of the docs refresh (PR #74): the commit rehearsed in local helm mode and deployed to staging. Two changes to the plan above:
+   * **the tag went on `develop`'s commit, and `main` follows `develop` after the rollout,** rather than merging into `main` first. A tag on a merge commit in `main` would be outside `develop`'s history, so `git describe` there would keep counting from `v0.1.0`;
+   * **CI builds images only on pushes to `develop`, and a tag push builds nothing.** No image has its tag built in (it's only a label in ECR), so `v0.2.0` was added in ECR to the images CI had already built for that commit (`batch-get-image`, then `put-image`), in all eight repositories, each checked against its `sha-` tag's digest. Staging and production ran exactly what CI built.
+3. **Staging first:** `v0.2.0` went to staging, and its journeys passed (`helm test`), before production.
+
 ### Task 2: Infrastructure (Terraform)
 
 Cluster-wide changes, in the Terraform repo, prepared ahead and applied as part of the rollout:
@@ -94,6 +100,8 @@ Cluster-wide changes, in the Terraform repo, prepared ahead and applied as part 
 * **The `refcloud-nextflow` and `refcloud-setup` ECR repositories. Done 2026-11-20** (spec 0013, Task 1). `refcloud-setup` is the setup Jobs' image (spec 0013, Task 2), which every deploy runs.
 
 **Decisions (Task 2):**
+
+4. **Log retention:** not changed in this rollout, tracked privately.
 
 ### Task 3: Production values and secrets
 
@@ -117,6 +125,9 @@ In the private values repo, write production's values as staging's (staging):
 
 **Decisions (Task 3):**
 
+5. **Production's values were rewritten as staging's** (2026-12-10, in the private values repo): this chart, the release tag, `ingressFrom` on the public subnets, the compute block from the Terraform's production entry, and the old chart's keys dropped. The shared service-info uses the ID suffix `prod`, the environment `prod` and the name "Production Environment". So DRS's ID changed from `org.ga4gh.refcloud.drs` to `org.ga4gh.refcloud.drs.prod`, like every other service's, and its environment from `production` to `prod`. Rendered before the deploy, they give the same 53 resources as staging's, differing only in names, the hostname, the certificate and the compute pods' SELinux level.
+6. **The journey tests' Secret** was created in production's namespace before the deploy.
+
 ### Task 4: Before deploying
 
 * **Read-only checks** (staging; the commands are in spec 0013, Task 3, decision 8):
@@ -138,6 +149,12 @@ In the private values repo, write production's values as staging's (staging):
 
 **Decisions (Task 4):**
 
+7. **The read-only checks passed (2026-12-10):**
+   * the Secrets were as staging's before its first deploy on this chart: all there but Data Connect's reader's and `refcloud-db-admin`, which setup creates;
+   * the master user has `ADMIN` on the app roles;
+   * the database's time zone is UTC, and the visa timestamps needed no fixes.
+8. **No maintenance notice** (the user's choice). A snapshot of the production instance came first (its ID is kept privately), then the `Recreate` patch, and the server-side dry run passed.
+
 ### Task 5: Deploy
 
 * Apply Task 2's Terraform changes. Policy enforcement has no effect on the refcloud until its policies exist.
@@ -157,6 +174,13 @@ In the private values repo, write production's values as staging's (staging):
 * Wait for every deployment to be ready.
 
 **Decisions (Task 5):**
+
+9. **Deployed 2026-12-10,** from the old chart (revision 11, from 2026-09-23) to this chart at `v0.2.0` (revision 12), in one `helm upgrade`. The hooks ran as on staging:
+   * `setup-predeploy`'s bootstrap created `refcloud_admin`, `refcloud-db-admin`, and `data_connect_reader` with its Secret;
+   * the migrations: Liquibase, Kratos `v0.9.0-alpha.2` to `v26.2.0`, and Hydra;
+   * `setup-postdeploy` changed the Hydra client's redirect URIs from the old chart's (`/passport`, `/drs`) to `/passport/callback`, then ran `refcloud seed`.
+
+   Every pod came up ready. `refcloud-db-bootstrap` was deleted right after.
 
 ### Task 6: After deploying
 
@@ -212,6 +236,13 @@ In the private values repo, write production's values as staging's (staging):
 * **Docs:** the docs site says compute is available in production (today it says local only), and describes the production platform.
 
 **Decisions (Task 6):**
+
+10. **The dataset and visa IDs were renamed in place** with the migration, from the helper pod, keeping every approval. Then the helper pod was removed.
+11. **Production never had the refget conformance dataset** (staging did). It was added with `dataset curated init`, then both datasets were onboarded. The journeys need it: their open-data step reads its sequences through Data Connect.
+12. **The deployment checks pass:** ClusterIP Services only; the release namespace's six policies and the compute namespace's four; Kratos's and Hydra's admin APIs time out from throwaway pods; and the service registry lists every service with a `.prod` ID and `v0.2.0` as its version.
+13. **Compute:** `nextflow-aws-us-east-2` was registered as on staging (10 core-hours a month per researcher, `drs-checksum` on its allowlist) and enabled. Its WES service-info reports it healthy.
+14. **The journeys pass in production,** and so do the checks by hand: Explore Data, the run's files under their own prefix, the compute nodes gone afterwards, and the kill switch.
+15. **Docs:** the docs refresh (PR #74) already says compute is available in production, with access by approval, and the WES demo names the production platform.
 
 ### Task 7: Over the break (by December 18th)
 
