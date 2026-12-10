@@ -6,8 +6,8 @@ import docusaurus from "@docusaurus/eslint-plugin";
 import prettier from "eslint-config-prettier/flat";
 
 const eslintConfig = defineConfig([
-  // build output, docusaurus' generated files, and api docs generated from openapi/ by docusaurus-plugin-openapi-docs
-  globalIgnores(["build/**", ".docusaurus/**", "docs/api-reference/**"]),
+  // build output and docusaurus' generated files
+  globalIgnores(["build/**", ".docusaurus/**"]),
   ...tseslint.configs.recommended,
   { ...react.configs.flat.recommended, settings: { react: { version: "detect" } } },
   // react 17+ jsx transform: no need to import React in scope

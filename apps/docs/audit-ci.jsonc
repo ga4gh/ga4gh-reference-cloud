@@ -5,17 +5,16 @@
   // every entry needs a reason and should be removed as soon as an upstream fix ships.
   // a new advisory, or this one in a new package, still fails CI
   "allowlist": [
-    // @faker-js/faker 5.x helpers.fake code execution, via docusaurus-plugin-openapi-docs -> postman-collection.
-    // no fixed version is compatible (postman-collection needs the faker 5 API; forcing faker 10 breaks the build).
-    // only reachable at build time with our own openapi specs as input; the docs ship as static html
-    "GHSA-qxc2-j82w-r537",
-    // websocket-driver below 0.8.1: memory exhaustion from zero-length fragmented frames, and from data buffered
-    // after the socket closes. it comes only through webpack-dev-server -> sockjs (the dev server, never the static
-    // site), and Docusaurus leaves the dev server on its default ws transport, so sockjs is never loaded.
-    // websocket-driver is overridden to 0.8.0, which fixes the rest of its advisories; 0.8.1 fixes these, but was
-    // published 2026-11-26, under the two-week package age rule. after 2026-12-10: set the override to 0.8.1
-    // (npm install --before=<two weeks ago>) and remove these two entries
+    // websocket-driver below 0.8.3: memory exhaustion and a server crash from frames a client sends (five
+    // advisories). it comes only through webpack-dev-server -> sockjs (the dev server, never the static site), and
+    // Docusaurus leaves the dev server on its default ws transport, so sockjs is never loaded.
+    // websocket-driver is overridden to 0.8.0, which fixes the rest of its advisories. 0.8.1 (published 2026-11-26),
+    // 0.8.2 (2026-11-28) and 0.8.3 (2026-12-01) fix these, all under the two-week package age rule. after
+    // 2026-12-15: set the override to 0.8.3 (npm install --before=<two weeks ago>) and remove these five entries
     "GHSA-7487-9gcw-9w8w",
     "GHSA-v674-7268-hvqh",
+    "GHSA-j7r2-xppq-m353",
+    "GHSA-mxfr-rg9v-vp3c",
+    "GHSA-pgmr-8h6h-x8vv",
   ],
 }

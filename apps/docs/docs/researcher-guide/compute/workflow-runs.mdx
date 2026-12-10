@@ -1,0 +1,107 @@
+import CenteredImage from '@site/src/components/CenteredImage';
+import ComputeWorkflowRunsRunListImage from '@site/static/img/refcloud-compute-workflow-runs-run-list.jpg';
+import ComputeWorkflowRunsRunPageImage from '@site/static/img/refcloud-compute-workflow-runs-run-page.jpg';
+import ComputeWorkflowRunsRunPageTasksImage from '@site/static/img/refcloud-compute-workflow-runs-run-page-tasks.jpg';
+
+# Following Your Workflow Runs
+
+Once you have submitted one or more workflow runs, you can visit the **View Workflow Runs** page to monitor your runs. The page lists the workflow runs you've submitted on every compute platform you have access to. Each run has its own page, where you can follow it, see its tasks and logs, download its outputs, and cancel it.
+
+**Note:** Runs can only be submitted through a platform's WES API directly. The UI doesn't support run submission, only monitoring. For run submission, see the interactive demo [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes) or look into [deploying your own instance of the reference cloud](../../administrator-guide/administrator-intro).
+
+## The "View Workflow Runs" Page
+
+The **View Workflow Runs** page acts as a WES and TES Client. It reads your runs from each platform's **WES** and **TES** APIs using your passport token.
+
+You only see your own runs. Runs on a platform where your access isn't approved aren't listed, since its WES API refuses your requests. That includes your earlier runs on a platform whose access was revoked.
+
+## The List of Runs
+
+<CenteredImage src={ComputeWorkflowRunsRunListImage} alt="workflow run list" maxWidth="100%" />
+
+The list shows your runs from every platform together, newest first by when you submitted them, 20 at a time from each platform. **Load more** shows older runs. Each run shows:
+
+* **Run:** the first part of its run ID. Click it to open the run's page.
+* **Workflow:** the workflow's name on the platform's allowlist, or its `workflow_url`.
+* **Platform:** the compute platform it runs on.
+* **State:** where the run is (see [Run States](#run-states)).
+* **Time:** when you submitted it, while it's queued. Then when it started, and when it ended and how long it took, or how long it's been running.
+
+While any run in the list isn't finished, the list refreshes every 10 seconds.
+
+### Run States
+
+| State | Means |
+|---|---|
+| **Queued** | Accepted, and waiting: the reference cloud is downloading its inputs, or waiting for room on the platform |
+| **Initializing** | The workflow engine is starting |
+| **Running** | The workflow engine is running the workflow's tasks |
+| **Cancelling** | You cancelled it, and its tasks are stopping |
+| **Complete** | Finished successfully |
+| **Executor error** | The workflow failed: one of its tasks, or the workflow itself |
+| **System error** | The platform failed to run it. The run's page gives the reason |
+| **Cancelled** | Stopped by a cancel |
+
+A run is finished once it's complete, failed or cancelled.
+
+## Run Page
+
+<CenteredImage src={ComputeWorkflowRunsRunPageImage} alt="workflow run page" maxWidth="100%" />
+
+Clicking on a run's id will bring you to the **Run Page**, which displays all information for a single workflow run. If the run isn't finished, the page checks its state every 5 seconds, and reloads it when the state changes.
+
+### Overview
+
+The run page provides the following information:
+
+* workflow name
+* workflow run ID, state, and the workflow engine's exit code once it has one
+* the reason for the state when the platform gives one — why a run ended with a system error, or that you cancelled it
+* the compute platform the workflow run ran on
+* when the workflow run was submitted, when it started and ended, and how long it took
+* the `workflow_url` with the workflow's type and version
+* the parameters you submitted (`workflow_params`), and its tags
+
+### Cancelling a Run
+
+While a run is queued, initializing or running, its page has a **Cancel Run** button. If you click the button and confirm you want to cancel the run, the run moves to a state of **Cancelling**, then **Cancelled**. Any running tasks are stopped. A cancelled run cannot be resumed.
+
+### Outputs
+
+The workflow run's output files are listed, along with file size and a **Download** link. Outputs only become available after the run ends.
+
+### Tasks
+
+<CenteredImage src={ComputeWorkflowRunsRunPageTasksImage} alt="workflow run tasks" maxWidth="100%" />
+
+The workflow engine runs each step of the workflow as a TES task. The page lists the run's tasks, newest first, with each one's name, state, start and end times, and exit code. **Show output** opens a task, with:
+
+* its TES task ID and URL, with copy buttons, to read it through the TES API yourself;
+* each of its executors' exit code, stdout and stderr. TES keeps only the end of each executor's output, and the page shows at most its last 500 lines.
+
+While the run, or any task shown, isn't finished, the tasks refresh every 5 seconds.
+
+### Logs
+
+The workflow engine's console output for the run, in two tabs, **stdout** and **stderr**: for Nextflow, its progress and any errors it reports. The page shows the **last 500 lines** of a log, and says so above the log when there are more. **Download the whole log** saves all of it, as `<run id>-stdout.log` or `<run id>-stderr.log`.
+
+A log is loaded again when the run's state changes, and when you click **Refresh**.
+
+## When a Run Fails
+
+* **Executor error:** open the task that failed (its exit code isn't 0) and read its stderr. The engine's logs say which step failed, and why.
+* **System error:** the reason is in the overview. Try the run again later, or ask the platform's admin.
+
+## Additional Reading
+
+* [Compute Overview](./compute-overview)
+* [Accessing Compute Platforms](./access)
+* [Run a Workflow Via WES](../interactive-demos/run-a-workflow-via-wes)
+* [WES 1.1.0 specification](https://github.com/ga4gh/workflow-execution-service-schemas/tree/1.1.0)
+* [TES 1.1 specification](https://github.com/ga4gh/task-execution-schemas/tree/v1.1)
+
+## Next Steps
+
+Congratulations! You have now completed the basic tutorial for the GA4GH Reference Cloud. You have a good understanding of the core concepts around identity, authorization, discovery, data access, and compute within a standardized GA4GH framework.
+
+Next, we encourage you to take a deeper dive into our [interactive demos](../interactive-demos/intro-to-interactive-demos) section, where you can follow along with end-to-end use cases that simulate real researcher workflows. You will move beyond the basic user interface and query GA4GH APIs directly, allowing you to perform more sophisticated requests and operations.

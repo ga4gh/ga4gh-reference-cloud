@@ -1,0 +1,74 @@
+import CenteredImage from '@site/src/components/CenteredImage';
+import ExploreDataDropdownsImage from '@site/static/img/refcloud-explore-data-dropdowns.jpg';
+import ExploreDataTableSchemaDrsObjectsImage from '@site/static/img/refcloud-explore-data-table-schema-drs-objects.jpg';
+import ExploreDataDrsObjectJsonInspectorImage from '@site/static/img/refcloud-explore-data-drs-object-json-inspector.jpg';
+import ExploreDataTableSchemaDrsIdsByManifestImage from '@site/static/img/refcloud-explore-data-table-schema-drs-ids-by-manifest.jpg';
+import ExploreDataTableSchemaRefgetSequencesImage from '@site/static/img/refcloud-explore-data-table-schema-refget-sequences.jpg';
+import ExploreDataTableRefgetSequenceInspectorImage from '@site/static/img/refcloud-explore-data-refget-sequence-inspector.jpg';
+import ExploreDataTableSchemaDatasetsImage from '@site/static/img/refcloud-explore-data-table-schema-datasets.jpg';
+
+# Exploring Datasets
+
+You can now use the user interface to browse and inspect data objects from the datasets that you have access to. First, navigate to the **Explore Data** page. This page leverages the **Data Connect** API specification to enable search and discovery across different datasets and table schemas. You will notice two dropdown menus: **Select Dataset** and **Select Table**.
+
+<CenteredImage src={ExploreDataDropdownsImage} alt="dataset and table selection" maxWidth="60%" />
+
+A dataset must be selected first. Once a dataset is selected, the "Select Table" dropdown will populate with all the table schemas available for that dataset. The following table schemas are supported:
+
+* **DRS Objects:** A listing of all DRS Objects in the dataset, accessible via the GA4GH DRS API
+* **DRS IDs by Manifest:** DRS IDs, where each row displays all DRS IDs within the same manifest file (representing related DRS Objects grouped together)
+* **Refget Sequences:** A listing of all reference sequences in the dataset, available via the GA4GH Refget Sequences API
+* **Datasets:** A platform-wide listing of all datasets avaiable in the refcloud instance (only available by selecting **Platform** in the dataset dropdown).
+
+Once you have selected a table from the dropdown, the data will be rendered below. You can use the arrows to paginate through the list of results, and click on specific fields to expand the column or view the information in more detail.
+
+We will briefly review the capabilities of each table schema.
+
+## Table Schema: DRS Objects
+
+<CenteredImage src={ExploreDataTableSchemaDrsObjectsImage} alt="DRS Object table" maxWidth="100%" />
+
+This table displays all fields specified in the DRS API specfication in tabular format.
+
+**Note:** DRS stands for **Data Repository Service**, which is a GA4GH API specification for obtaining data objects. You can think of a DRS Object as containing basic metadata about a file (name, size, checksum, etc), as well as access methods to obtaining the raw file content.
+
+The following fields are clickable:
+
+* **id:** opens the DRS Object JSON inspector, which also provides a button to download the raw underlying file (shown below)
+* **drs_uri:** opens the DRS Object JSON inspector, which also provides a button to download the raw underlying file
+* **checksums:** expands the list of provided checksums
+* **aliases:** expands the list of registered aliases
+
+<CenteredImage src={ExploreDataDrsObjectJsonInspectorImage} alt="DRS Object JSON Inspector" maxWidth="100%" />
+
+## Table Schema: DRS IDs by Manifest
+
+<CenteredImage src={ExploreDataTableSchemaDrsIdsByManifestImage} alt="DRS IDs by Manifest table" maxWidth="100%" />
+
+In this table, each row represents a **DRS Object Manifest**, which is a logical grouping of multiple related files (for example, a BAM file and its associated index, or all files derived from the same individual). Every DRS ID will display the DRS Object JSON Inspector when clicked.
+
+**Note:** DRS Object Manifests cannot be inspected or downloaded, as they only contain references to the individual DRS Objects within the group.
+
+## Table Schema: Refget Sequences
+
+<CenteredImage src={ExploreDataTableSchemaRefgetSequencesImage} alt="Refget Sequences table" maxWidth="100%" />
+
+This table displays metadata about refget sequences. The following fields are clickable:
+
+* **id:** opens the Refget Sequence inspector, which displays the raw sequence and metadata, as well as enabling subsequence queries (shown below)
+* **aliases:** expands the list of registered aliases
+* **drs_uri:** opens the DRS Object JSON inspector (within the refcloud, all refget sequences are also registered as DRS Objects)
+
+<CenteredImage src={ExploreDataTableRefgetSequenceInspectorImage} alt="Refget sequence inspector" maxWidth="100%" />
+
+## Table Schema: Datasets
+
+<CenteredImage src={ExploreDataTableSchemaDatasetsImage} alt="Datasets table" maxWidth="100%" />
+
+Displays all datasets available on the platform in tabular format. The following fields are clickable:
+
+* **tags:** expands the list of associated tags
+
+**Note:** You may be wondering, _"How can I access this data if I haven't supplied my passport token?"_ In the user interface, your passport token is minted and provided to the various data access APIs automatically!
+
+Next, let's move on to the [compute section](../compute/compute-overview), where we will explore how to launch and monitor workflow runs within the GA4GH Reference Cloud.  

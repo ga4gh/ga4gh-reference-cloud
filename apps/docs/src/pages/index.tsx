@@ -16,7 +16,7 @@ function HomepageHeader() {
         </Heading>
         <p className="hero__subtitle">{siteConfig.tagline}</p>
         <div className={styles.buttons}>
-          <Link className="button button--secondary button--lg" to="/docs/getting-started/start-here">
+          <Link className="button button--secondary button--lg" to="/docs/start-here">
             Start Here
           </Link>
         </div>

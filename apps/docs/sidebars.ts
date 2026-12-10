@@ -1,5 +1,4 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
-import drsApiSidebar from "./docs/api-reference/drs/sidebar";
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -19,47 +18,52 @@ const sidebars: SidebarsConfig = {
 
   // But you can create a sidebar manually
   tutorialSidebar: [
+    "start-here",
     {
       type: "category",
-      label: "Getting Started",
+      label: "Researcher Guide",
+      collapsed: false,
       items: [
-        "getting-started/start-here",
-        "getting-started/what-is-the-ga4gh-reference-cloud",
-        "getting-started/registration-and-login",
-        "getting-started/requesting-access-to-datasets",
-        "getting-started/obtaining-a-passport-token",
-        "getting-started/exploring-datasets",
-      ],
-    },
-    {
-      type: "category",
-      label: "Compute",
-      items: ["compute/compute-overview", "compute/access", "compute/workflow-runs"],
-    },
-    {
-      type: "category",
-      label: "Interactive Demos",
-      items: [
-        "interactive-demos/intro-to-interactive-demos",
-        "interactive-demos/explore-1000-genomes-data-via-drs-api",
-        "interactive-demos/run-a-workflow-via-wes",
-      ],
-    },
-    {
-      type: "category",
-      label: "Deployment",
-      items: ["deployment/deploying-the-reference-cloud"],
-    },
-    {
-      type: "category",
-      label: "API Reference",
-      items: [
-        "api-reference/api-reference-overview",
+        "researcher-guide/researcher-intro",
         {
           type: "category",
-          label: "DRS API Reference",
-          items: [drsApiSidebar],
+          label: "Getting Started",
+          items: [
+            "researcher-guide/getting-started/registration-and-login",
+            "researcher-guide/getting-started/requesting-access-to-datasets",
+            "researcher-guide/getting-started/obtaining-a-passport-token",
+            "researcher-guide/getting-started/exploring-datasets",
+          ],
         },
+        {
+          type: "category",
+          label: "Compute",
+          items: [
+            "researcher-guide/compute/compute-overview",
+            "researcher-guide/compute/access",
+            "researcher-guide/compute/workflow-runs",
+          ],
+        },
+        {
+          type: "category",
+          label: "Interactive Demos",
+          items: [
+            "researcher-guide/interactive-demos/intro-to-interactive-demos",
+            "researcher-guide/interactive-demos/explore-1000-genomes-data-via-drs-api",
+            "researcher-guide/interactive-demos/run-a-workflow-via-wes",
+          ],
+        },
+      ],
+    },
+    {
+      type: "category",
+      label: "Administrator Guide",
+      collapsed: false,
+      items: [
+        "administrator-guide/administrator-intro",
+        "administrator-guide/deploying-the-reference-cloud-locally",
+        "administrator-guide/the-admin-cli",
+        "administrator-guide/about-compute",
       ],
     },
   ],

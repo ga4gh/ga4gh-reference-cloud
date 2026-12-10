@@ -50,7 +50,6 @@ const config: Config = {
       {
         docs: {
           sidebarPath: "./sidebars.ts",
-          docItemComponent: "@theme/ApiItem",
         },
         blog: {
           showReadingTime: true,
@@ -88,32 +87,26 @@ const config: Config = {
       // rather than left as unused/misleading config.
       logo: {
         alt: "The Global Alliance for Genomics and Health",
-        src: "https://www.ga4gh.org/wp-content/themes/ga4gh/dist/assets/svg/logos/logo-mark-color.svg",
+        src: "img/logo-mark-color.svg",
       },
       items: [
         {
           type: "doc",
-          docId: "getting-started/start-here",
+          docId: "start-here",
           position: "left",
           label: "Start Here",
         },
         {
           type: "doc",
-          docId: "interactive-demos/intro-to-interactive-demos",
+          docId: "researcher-guide/researcher-intro",
           position: "left",
-          label: "Demos",
+          label: "Researcher Guide",
         },
         {
           type: "doc",
-          docId: "deployment/deploying-the-reference-cloud",
+          docId: "administrator-guide/administrator-intro",
           position: "left",
-          label: "Deployment",
-        },
-        {
-          type: "doc",
-          docId: "api-reference/api-reference-overview",
-          position: "left",
-          label: "API Reference",
+          label: "Administrator Guide",
         },
         {
           href: "https://refcloud.ga4gh.org",
@@ -131,7 +124,7 @@ const config: Config = {
       style: "dark",
       logo: {
         alt: "The Global Alliance for Genomics and Health",
-        src: "https://www.ga4gh.org/wp-content/themes/ga4gh/dist/assets/svg/logos/logo-mark-white.svg",
+        src: "img/logo-mark-white.svg",
         width: 60,
         height: 60,
       },
@@ -141,19 +134,15 @@ const config: Config = {
           items: [
             {
               label: "Start Here",
-              to: "/docs/getting-started/start-here",
+              to: "/docs/start-here",
             },
             {
-              label: "Demos",
-              to: "/docs/interactive-demos/intro-to-interactive-demos",
+              label: "Researcher Guide",
+              to: "/docs/researcher-guide/researcher-intro",
             },
             {
-              label: "Deployment",
-              to: "/docs/deployment/deploying-the-reference-cloud",
-            },
-            {
-              label: "API Reference",
-              to: "/docs/api-reference/api-reference-overview",
+              label: "Administrator Guide",
+              to: "/docs/administrator-guide/administrator-intro",
             },
           ],
         },
@@ -180,26 +169,6 @@ const config: Config = {
       darkTheme: prismThemes.dracula,
     },
   } satisfies Preset.ThemeConfig,
-
-  plugins: [
-    [
-      "docusaurus-plugin-openapi-docs",
-      {
-        id: "api",
-        docsPluginId: "classic",
-        config: {
-          drs: {
-            specPath: "openapi/drs/openapi.yaml",
-            outputDir: "docs/api-reference/drs",
-            sidebarOptions: {
-              groupPathsBy: "tag",
-            },
-          },
-        },
-      },
-    ],
-  ],
-  themes: ["docusaurus-theme-openapi-docs"],
 };
 
 export default config;
