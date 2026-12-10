@@ -1,6 +1,6 @@
 # GA4GH Reference Cloud: Journey Tests
 
-Journey tests drive a live refcloud the way researchers and an admin do: a browser for the researcher ([Playwright](https://playwright.dev)), the GA4GH APIs called directly with the researcher's passport, and the admin CLI for the admin's steps. They run against any helm deployment (local helm mode, staging, production), during deployments, not in CI ([spec 0016](../../claude/specs/active/0016-add-testing-framework.md)).
+Journey tests drive a live refcloud the way researchers and an admin do: a browser for the researcher ([Playwright](https://playwright.dev)), the GA4GH APIs called directly with the researcher's passport, and the admin CLI for the admin's steps. They run against any helm deployment (local helm mode, staging, production), during deployments, not in CI ([spec 0016](../../claude/specs/archive/0016-add-testing-framework.md)).
 
 **The journeys** (`journeys/`, run one after another, each with its own test users):
 

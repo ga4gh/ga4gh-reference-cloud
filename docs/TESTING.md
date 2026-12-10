@@ -55,8 +55,8 @@ The journeys register test researchers through the researcher UI and have the ad
   * run via `helm --kube-context minikube test refcloud --logs`, while `minikube tunnel` runs.
   * Setup creates the test account's Secret with a made-up address. A run takes about a minute.
 * **Staging and production:**
-  * runs automatically after a `helm upgrade`
-  * can also be triggered manually via `helm test ga4gh-reference-cloud`
+  * run via `helm test ga4gh-reference-cloud --logs --timeout 20m` (with the environment's `--kube-context` and `--namespace`) after each `helm upgrade`. They're a Helm test hook, so `helm upgrade` never runs them on its own
+  * `--logs` prints the report when the run ends. To watch it live, run `kubectl logs -f refcloud-journey-tests` once the test pod is `Running`
   * Requires the k8s secret `refcloud-journey-tests` to be present in the k8s cluster & namespace. The secret must hold the email address that will be used to login to the refcloud instance, as well as the password they will use for login to the refcloud. It must be created manually once per environment via the following command:
     * `kubectl create secret generic refcloud-journey-tests --from-literal=email={email} --from-literal=password={password}`
   * A run takes about three minutes.
