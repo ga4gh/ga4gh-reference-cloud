@@ -1,1 +1,77 @@
 # The Admin CLI
+
+Administrative functions are performed through the **Admin CLI**, a key component of the refcloud. The Admin CLI allows you to manage:
+
+* researcher accounts
+* datasets
+* compute platforms
+* visas (access requests)
+
+## Accessing the Admin CLI
+
+### Native Mode
+
+When running the refcloud locally in native mode, the admin CLI can be run directly from the source code. You will need Python and the package management tool [uv](https://docs.astral.sh/uv/getting-started/installation/) installed on your machine.
+
+To run the Admin CLI from source, navigate to the repo's `apps/admin-cli` directory. Then run `uv sync` to install, and finally `uv run refcloud` to run the CLI. You should see a listing of all available subcommands in your terminal.
+
+**Note:** the table below shows all admin CLI commands. To run them in native mode, prefix them with `uv run`. For example, `refcloud seed` should be executed as `uv run refcloud seed`.
+
+### Helm Mode / Cloud Deployments
+
+For helm-based refcloud instances, the helm chart provisions an Admin CLI pod that you can execute commands through using `kubectl`. This is true for both local minikube deployments and cloud deployments (e.g. in AWS).
+
+You will need access to the cluster and namespace where the refcloud is deployed. It is recommended that this is saved as a kubernetes **context** in your **kubeconfig** file. Once your kubernetes context is set up, all commands to the CLI must be prefixed with `kubectl exec -it deploy/refcloud-admin-cli --` to run the command through the active pod. For example: `refcloud seed` should be executed as `kubectl exec -it deploy/refcloud-admin-cli -- refcloud seed`
+
+## Admin CLI Commands
+
+The following tables outlines all commands that can be performed through the CLI. Running a command with the `--help` argument will show you what options/arguments to provide. Remember to prefix the provided commands appropriately for your context:
+
+* `uv run ...` for native mode deployments
+* `kubectl exec -it deploy/refcloud-admin-cli -- ...` for helm-based deployments
+
+### Command Group: `seed`
+
+| Command | Purpose |
+|---------|---------|
+| `refcloud seed` | Seeds the refcloud database with base table schema templates required for the Data Connect API. Runs as part of the refcloud setup steps. You will not have to run this directly unless you manually delete these resources from your database. |
+
+### Command Group: `user`
+
+| Command | Purpose |
+|---------|---------|
+| `refcloud user delete` | Deletes a researcher's identity and all associated data from the refcloud database |
+
+### Command Group: `visa`
+
+| Command | Purpose |
+|---------|---------|
+| `refcloud visa list` | Lists all visas on the platform. Each visa represents a controlled access resource (a dataset or compute platform) |
+| `refcloud visa list-requests` | Lists access requests made by researchers |
+| `refcloud visa approve` | Approve a researcher's access request |
+| `refcloud visa deny` | Deny a researcher's access request |
+| `refcloud visa revoke` | Revoke a researcher's access request that was previously approved |
+
+### Command Group: `dataset`
+
+| Command | Purpose |
+|---------|---------|
+| `refcloud dataset curated list` | List all datasets curated by the GA4GH Tech Team that can be onboarded onto your instance |
+| `refcloud dataset curated init` | Initialize a curated dataset in the database. Does not load data |
+| `refcloud dataset curated onboard` | Onboard data for a curated dataset. The dataset must be initialized via `refcloud dataset curated init` first |
+| `refcloud dataset reset` | Deletes data from an existing dataset, but preserves auth info for that dataset (i.e. researcher access requests) |
+| `refcloud dataset delete` | Fully deletes a dataset from the database, including all associated researcher access requests |
+
+### Command Group: `compute-platform`
+
+| Command | Purpose |
+|---------|---------|
+| `refcloud compute-platform list` | List all compute platform registered on the instance |
+| `refcloud compute-platform init` | Initialize a new compute platform |
+| `refcloud compute-platform update` | Update an existing compute platform |
+| `refcloud compute-platform delete` | Delete an existing compute platform |
+| `refcloud compute-platform enable` | Enable an existing compute platform, making it available for approved researchers. Initialized compute platforms start off as disabled by default |
+| `refcloud compute-platform disable` | Disable an existing compute platform, making it unavailable for all researchers (even those who are approved) |
+| `refcloud compute-platform allowlist list` | List the approved workflows for a compute platform |
+| `refcloud compute-platform allowlist add` | Add an approved workflow to a compute platform |
+| `refcloud compute-platform allowlist remove` | Remove an approved workflow from a compute platform |
